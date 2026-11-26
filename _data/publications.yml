@@ -1,6 +1,6 @@
 main:
   - title: "Dual-level text–vision fusion for indoor semantic scene completion"
-    authors: Zhenyu Zhang, Duxin Zhu, Shuwei Ren, <span style="color:rgb(231,77,60);font-weight:bold;">Yujun Liu</span>, Jinhe Su, Guorong Cai
+    authors: Zhenyu Zhang, Duxin Zhu, Shuwei Ren, <span style="color:rgb(231,77,60);font-weight:bold;">Yujun Liu</span>, Jinhe Su, Guorong Cai*
     conference_short: C&G
     conference: "Computers &amp; Graphics <strong>(C&amp;G)</strong>, 2026."
     notes: CCF-C
