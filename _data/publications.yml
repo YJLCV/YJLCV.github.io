@@ -1,4 +1,13 @@
 main:
+  - title: "Dual-level text–vision fusion for indoor semantic scene completion"
+    authors: Zhenyu Zhang, Duxin Zhu, Shuwei Ren, <span style="color:rgb(231,77,60);font-weight:bold;">Yujun Liu</span>, Jinhe Su, Guorong Cai
+    conference_short: C&G
+    conference: "Computers &amp; Graphics <strong>(C&amp;G)</strong>, 2026."
+    notes: CCF-C
+    pdf: https://www.sciencedirect.com/science/article/pii/S0097849326003195
+    code: https://www.sciencedirect.com/science/article/pii/S0097849326003195
+    image: ./assets/img/dual-level-text-vision.jpg
+
   - title: "Geometry-Aware Building Footprint Extraction From ALS Point Clouds Via Bidirectional Encoding and Boundary Refinement"
     authors: Kuihao Wang&dagger;, <span style="color:rgb(231,77,60);font-weight:bold;">Yujun Liu&dagger;</span>, Ruisheng Wang*, Haoyuan Shen, Kun Zhou, Bo Guo
     conference_short: JSTARS
