@@ -2,17 +2,6 @@
 // Loaded after card.js. Reuse its interaction surface, but only take over
 // once the model is fully visible and the current visit has been unlocked.
 ;(()=>{
- const tools=document.createElement('div')
- tools.id='model-tools'
- tools.hidden=true
- tools.setAttribute('role','group')
- tools.setAttribute('aria-label','Building view')
- tools.innerHTML=`
-  <button type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-  <button type="button" aria-label="Reset building view" title="Reset building view"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5"/></svg></button>
-  <button type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>`
- const [minus,home,plus]=tools.children
- root.append(tools)
  const hint=document.createElement('span')
  hint.className='model-hint'
  $('finale').prepend(hint)
@@ -43,9 +32,6 @@
   scene.yaw+=dx*1.46/scene.rad
   tilt=clamp(tilt+dy*.43/scene.rad,.012,.30)
  }
- minus.onclick=()=>magnify(1/1.23)
- plus.onclick=()=>magnify(1.23)
- home.onclick=reset
  function release(){
   points.clear()
   span=0
@@ -57,7 +43,6 @@
    if(mode!==active){
     active=mode
     layout=null
-    tools.hidden=!active
     root.classList.toggle('explore',!!active)
     release()
     if(!active){
@@ -70,9 +55,9 @@
     layout=scene.bitmap
     const action=matchMedia('(pointer:coarse)').matches?'Pinch':'Scroll'
     const text='Drag to rotate <i></i> '+action+' to zoom'
-    hint.innerHTML=text
+    hint.innerHTML='Tap for tree <i></i> '+text
     if(active==='card')guide.innerHTML='Tap to return <i></i> '+text
-    toggle.setAttribute('aria-label',active==='party'?'Rotate or zoom the HKU Main Building':'Rotate or zoom the HKU Main Building, or tap to return to the tree')
+    toggle.setAttribute('aria-label','Rotate or zoom the HKU Main Building, or tap to return to the tree')
     const upper=document.querySelector('header').getBoundingClientRect().bottom
     const lower=$(active==='party'?'finale':'building').getBoundingClientRect().top
     top=Math.max(upper+8,scene.cy-scene.ht*.645)
@@ -95,8 +80,6 @@
    tower.unit=unit*Math.min(limit,this.scale)
    const low=top+roof*tower.unit,high=bottom-base*tower.unit
    tower.y=low>high?(low+high)/2:clamp(tower.y,low,high)
-   minus.disabled=zoom<=.751
-   plus.disabled=zoom>=limit-.001
   }
  }
  function distance(){
@@ -133,8 +116,10 @@
   e.stopImmediatePropagation()
   releaseTime=performance.now()
   if(points.size>=2)span=distance()
-  if(!points.size&&!moved&&e.type==='pointerup'&&canExplore()&&phase==='card'){
-   play();transform(0)
+  if(!points.size&&!moved&&e.type==='pointerup'&&canExplore()){
+   play()
+   if(phase==='party')closeCard()
+   else transform(0)
   }
  }
  for(const event of ['pointerup','pointercancel','lostpointercapture'])toggle.addEventListener(event,end,true)

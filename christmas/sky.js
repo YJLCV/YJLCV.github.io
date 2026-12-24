@@ -1,182 +1,354 @@
 'use strict'
-// Each shell has a launch, an expanding cloud of stars, and a falling tail.
-class FireworkShow {
+// A rolling score: schedule only nearby cues, even after a long background pause.
+class FireworkShow{
  constructor(){
   this.shells=[]
-  this.palettes=[
-   ['#ffac38','#fff0a4','#ffe493',0], // gold
-   ['#19cfef','#93f7ff','#72faff',2], // ice
-   ['#ff6d31','#ffd690','#ffb84b',3],
-   ['#ffdfab','#fffefe','#fff7e4',1],
-   ['#8a55ff','#debaff','#d4a0ff',4],
-   ['#15da94','#90ffd5','#57ffb6',5],
-   ['#ff293a','#ffa88b','#ff594a',6],
-   ['#3466ff','#94bdff','#73aaff',7]
+  this.next=0
+  this.period=4.6
+  this.lastExtra=-10
+  this.colors=[
+   ['#ff9e26','#ffe399','#fff8da'],['#ffdda6','#fff6e6','#ffffff'],
+   ['#1cbfff','#4dfbff','#d3ffff'],['#ff5427','#ff9e42','#fff6ab'],
+   ['#9452ff','#d090ff','#f6dcff'],['#08bc87','#40ffc6','#ceffeb'],
+   ['#fc1946','#ff5369','#fff1c2'],['#2555ff','#5d99ff','#bbebff']
   ]
-  const add=(time,x,y,r,palette,kind='peony',launch=true)=>{
-   const willow=kind==='willow',salute=kind==='salute',ring=kind==='ring',palm=kind==='palm'
-   const count=willow?139:salute?38:ring?86:palm?54:119
-   const stars=[],duration=willow?3.38:salute?1.04:ring?1.68:palm?2.32:2.02
-   const rotation=Math.random()*tau
-   for(let i=0;i<count;i++){
-    // Bundle palm stars in nine broad fronds. Peonies project a sphere.
-    const a=rotation+(palm?Math.floor(i/6)*tau/9+.049*(Math.random()-.5):tau*(i+.56*Math.random())/count)
-    const length=ring?.98+.034*Math.random():willow||palm?.69+.39*Math.random():.14+.91*Math.sqrt(1-Math.random()**2)
-    const ux=Math.cos(a)*length,uy=willow?Math.sin(a)*length*.87-.19:Math.sin(a)*length
-    const life=duration*(.72+.28*Math.random())
-    const fall=willow?.21+Math.random()*.082:ring?.094:.15+Math.random()*.08
-    const speed=willow?1.85:palm?2.24:ring?3.8:2.7+Math.random()
-    stars.push({ux,uy,life,fall,speed,phase:Math.random()*tau,shift:Math.random()*.052})
-   }
-   this.shells.push({time,x,y,r,kind,stars,duration,launch,palette:this.palettes[palette]})
-  }
-  // Separate ignition times let the core open inside a growing outer shell.
-  const bouquet=(t,x,y,r,outer,inner)=>{
-   add(t,x,y,r,outer)
-   add(t+.17,x,y,r*.62,inner,'ring',false)
-   add(t+.31,x,y,r*.34,3,'salute',false)
-  }
-  // A gold crown and two staggered sprays over the clock tower.
-  bouquet(.87,0,.44,.345,0,6)
-  add(1.23,-.32,.63,.17,5)
-  add(1.43,.34,.57,.155,1)
-  add(1.62,0,.44,.25,3,'palm',false)
-  // Cool double blooms followed by a low fan of champagne crackles.
-  bouquet(2.38,-.236,.415,.253,7,1)
-  bouquet(2.72,.217,.38,.274,4,0)
-  add(3.07,0,.49,.28,0,'palm')
-  for(let i=0;i<9;i++)add(3.44+i*.082,(i-4)*.105,.757-.16*Math.sin(i*Math.PI/8),.093,i%2?0:3,'salute')
-  add(4.37,0,.35,.373,0,'willow')
-  add(4.64,-.35,.53,.154,6)
-  add(4.92,.35,.54,.162,5)
-  // A blue shell breaks into smaller silver and turquoise clusters.
-  add(5.67,0,.46,.318,7)
-  add(5.81,0,.46,.18,4,'palm',false)
-  for(let i=0;i<8;i++){
-   const a=(i+.5)*tau/8
-   add(6.22+(i%3)*.074,.31*Math.cos(a),.466+.302*Math.sin(a),.089,i%2?1:3,'salute',false)
-  }
-  add(6.55,0,.46,.2,0,'ring',false)
-  add(7.02,-.282,.38,.244,0,'willow')
-  add(7.17,.29,.407,.244,0,'willow')
-  bouquet(7.64,.012,.405,.28,6,3)
-  // Fan inward, then let a long gold curtain fall behind the building.
-  for(let i=0;i<4;i++)for(const side of [-1,1])
-   add(8.24+i*.115,side*(.409-.092*i),.72-.099*i,.108,i%2?3:5,'salute')
-  add(8.98,0,.32,.404,0,'willow')
-  add(9.16,-.324,.49,.184,4)
-  add(9.34,.31,.505,.204,1)
-  bouquet(9.64,0,.437,.29,0,3)
-  add(10.24,-.235,.52,.164,0,'palm')
-  add(10.37,.241,.496,.176,0,'palm')
-  this.end=Math.max(...this.shells.map(s=>s.time+s.duration))
+  this.pairs=[[0,6,1],[7,2,0],[4,1,2],[6,0,5],[2,4,1],[5,0,1],[4,6,0],[0,7,3]]
  }
  layout(){
-  this.top=document.querySelector('header').getBoundingClientRect().bottom
-  this.span=Math.min(scene.w,scene.ht*1.65)
-  this.height=scene.cy+scene.ht*.072-this.top
-  this.radius=Math.min(this.span,this.height*1.26)
+  this.top=document.querySelector('header').getBoundingClientRect().bottom+3
+  this.span=Math.min(scene.w,scene.ht*2)
+  this.height=scene.cy+scene.ht*(phase==='party'?.11:.01)-this.top
+  this.radius=Math.min(this.span,this.height*1.16)
+ }
+ // All stars have a launch vector and depth. Drag slows the expansion
+ // while gravity continues to pull the trails down after they burn out.
+ shell(time,x,y,r,color,shape='bloom',launch=true){
+  const [count,life,speed,gravity,tail]={
+   bloom:[148,2.1,3.25,.13,.24],willow:[135,3.5,1.85,.185,.63],
+   orbit:[106,2.12,3.1,.052,.13],ring:[92,1.79,3.48,.067,.11],
+   flash:[37,1.12,4.62,.14,.17],palm:[72,2.44,2.46,.13,.46],
+   spiral:[164,2.65,2.61,.065,.23],snow:[180,2.42,2.9,.058,.15],
+   star:[120,2.22,3.18,.061,.15],dahlia:[155,2.34,2.66,.095,.29],
+   comet:[62,2.25,2.26,.18,.54]
+  }[shape]
+  const stars=[],rand=Math.random,rotation=rand()*tau
+  const tilt=(rand()-.5)*1.35
+  for(let i=0;i<count;i++){
+   let a=rotation+tau*(i+.38*rand())/count
+   let depth=rand()*2-1,len=Math.sqrt(1-depth*depth)*(.9+rand()*.13)
+   let u=Math.cos(a)*len,v=Math.sin(a)*len
+   let delay=rand()*.05,twist=0
+   if(shape==='willow'||shape==='palm'){
+    if(shape==='palm')a=rotation+Math.floor(i/6)*tau/12+rand()*.058
+    len=.72+.34*rand()
+    u=Math.cos(a)*len;v=Math.sin(a)*len*.88-.16
+   }else if(shape==='orbit'||shape==='ring'){
+    const angle=shape==='orbit'?tilt:0
+    const dx=Math.cos(a),dy=Math.sin(a)*(shape==='orbit'?.32:1)
+    u=dx*Math.cos(angle)-dy*Math.sin(angle)
+    v=dy*Math.cos(angle)+dx*Math.sin(angle)
+    depth=Math.sin(a)
+   }else if(shape==='spiral'){
+    const q=(i%41)/40
+    a=rotation+Math.floor(i/41)*tau/4+q*2.76
+    u=Math.cos(a)*(.17+.84*q);v=Math.sin(a)*(.17+.84*q)
+    delay=.26*q;twist=.59
+   }else if(shape==='snow'){
+    a=Math.floor(i/30)*tau/6-Math.PI/2
+    const k=i%30
+    const branch=k<14?0:k<22?.42:.67
+    const n=k<14?(k+1)/14:(k%2?1:-1)*(.07+.055*(Math.floor((k-14)%8/2)))
+    const along=branch?branch+Math.abs(n)*.84:n,across=branch?n*.8:0
+    u=along*Math.cos(a)-across*Math.sin(a)
+    v=along*Math.sin(a)+across*Math.cos(a)
+   }else if(shape==='star'){
+    const pt=Math.floor(i/12),q=i%12/12
+    a=pt*tau/10-Math.PI/2
+    const outer=pt%2?.45:1
+    u=Math.cos(a)*outer*(1-q)+Math.cos(a+tau/10)*(1.45-outer)*q
+    v=Math.sin(a)*outer*(1-q)+Math.sin(a+tau/10)*(1.45-outer)*q
+   }else if(shape==='dahlia'){
+    len=.47+.53*Math.abs(Math.sin(5*a+rotation))**.78
+    u=Math.cos(a)*len;v=Math.sin(a)*len;twist=-.19
+   }else if(shape==='comet'){
+    a=(Math.floor(i/9)-3)*.334+rand()*.052
+    u=Math.sin(a)*(.82+.23*rand());v=-Math.cos(a)*(.91+.21*rand())
+    delay=Math.abs(a)*.29
+   }
+   const exact=['star','snow','ring','orbit','spiral','dahlia'].includes(shape)
+   stars.push({u,v,depth,delay,twist,phase:tau*rand(),life:life*(.78+.22*rand()),
+    speed:speed*(exact?1:.83+.3*rand()),gravity:gravity*(exact?1:.8+.4*rand())})
+  }
+  this.shells.push({time,x,y,r,color,shape,life,tail,stars,launch})
+ }
+ cue(n){
+  const t=n*this.period
+  const [a,b,c]=this.pairs[(n+Math.floor(n/8)*3)%8]
+  const side=Math.random()<.5?-1:1
+  const fire=(dt,x,y,r,color,kind,launch)=>this.shell(t+dt,side*x,y,r,color,kind,launch)
+  const pair=(dt,x,y,r,col,shape,lag=.12)=>{
+   fire(dt,-x,y,r,col,shape);fire(dt+lag,x,y,r,col,shape)
+  }
+  const satellites=(dt,color,num)=>{
+   for(let i=0;i<num;i++){
+    const q=tau*(i+.5)/num
+    fire(dt+.045*(i%3),.31*Math.cos(q),.445+.28*Math.sin(q),.077,color,'flash',false)
+   }
+  }
+  const fan=(dt,col,inner)=>{
+   for(let i=0;i<5;i++)pair(dt+.13*i,.42-i*.088,.72-.084*i,.096,i%2?col:inner,'flash',.032)
+  }
+  // Outriders echo the main shell in a softer, contrasting colour.
+  const offset=(Math.random()-.5)*.07
+  const size=.337+Math.random()*.035
+  switch(n%8){
+   case 0:
+    fire(.36,0,.43,size,a,'bloom',n!==0)
+    fire(.56,0,.43,size*.74,b,'ring',false)
+    fire(.77,0,.43,size*.51,c,'palm',false)
+    pair(1.23,.345,.61,.158,5,'bloom')
+    satellites(1.56,0,9)
+    fire(2.27,-.228,.406,.265,6,'willow')
+    fire(2.51,.219,.402,.268,0,'willow')
+    fire(3.14,0,.44,.233,c,'star')
+    fan(3.67,3,0)
+    break
+   case 1:
+    fire(.24,0,.43,size,b,'orbit')
+    fire(.39,0,.43,.198,a)
+    fire(.58,0,.43,.126,c,'ring',false)
+    pair(.95,.358,.49,.112,a,'bloom')
+    pair(1.27,.32,.55,.16,c,'palm')
+    fire(2.23,offset,.435,size,a,'spiral')
+    fire(2.63,offset,.435,.27,b,'spiral',false)
+    fire(3.23,offset,.435,.142,1,'flash',false)
+    pair(3.85,.26,.59,.19,c,'bloom')
+    break
+   case 2:
+    fire(.28,0,.42,.312,1,'snow')
+    fire(.46,0,.42,.345,2,'ring',false)
+    satellites(1.21,4,6)
+    pair(.72,.37,.62,.138,7,'palm')
+    pair(2.12,.232,.39,.24,7,'dahlia')
+    pair(2.33,.232,.39,.145,2,'ring')
+    pair(2.59,.232,.39,.105,1,'flash')
+    fire(3.11,0,.79,.39,1,'comet')
+    fire(3.91,0,.37,.216,4)
+    break
+   case 3:
+    pair(.34,.239,.46,.247,a,'palm')
+    pair(.65,.239,.46,.133,b,'bloom')
+    fire(1.48,0,.39,size,c,'dahlia')
+    fire(1.71,0,.39,.188,b,'bloom',false)
+    satellites(2.35,1,10)
+    fire(3.13,0,.32,.382,0,'willow')
+    pair(3.69,.32,.62,.152,a,'ring')
+    break
+   case 4:
+    fan(.16,a,1)
+    fire(1.15,0,.46,.347,b,'spiral')
+    fire(1.37,0,.46,.231,c,'dahlia',false)
+    fire(2.28,-.241,.36,.206,2)
+    fire(2.59,.236,.42,.219,4)
+    pair(3.32,.326,.82,.232,0,'comet')
+    fire(3.82,0,.44,.239,1,'bloom')
+    break
+   case 5:
+    fire(.31,0,.45,size,a,'ring')
+    fire(.52,0,.45,size*.79,b,'star',false)
+    fire(.78,0,.45,.107,c,'flash',false)
+    pair(.73,.351,.57,.131,0,'willow')
+    pair(1.4,.34,.51,.154,6,'palm')
+    fire(2.15,-.23,.43,.257,b,'orbit')
+    fire(2.28,-.23,.43,.154,a)
+    fire(2.62,.219,.41,.26,c,'orbit')
+    fire(2.76,.219,.41,.158,4)
+    fire(3.62,0,.4,size,0,'dahlia')
+    break
+   case 6:
+    pair(.24,.245,.43,.245,a,'spiral')
+    pair(.59,.245,.43,.139,c,'bloom')
+    fire(1.62,0,.43,size,b)
+    satellites(2.26,0,12)
+    fire(2.8,0,.44,.246,1,'snow')
+    pair(3.69,.31,.43,.201,2,'willow')
+    break
+   case 7:
+    fire(.24,0,.35,.377,0,'willow')
+    pair(.7,.32,.45,.185,3,'palm')
+    pair(1.31,.21,.418,.215,b,'bloom')
+    fire(1.89,0,.76,.418,c,'comet')
+    fire(2.56,0,.38,size,0,'palm')
+    fire(2.84,0,.38,.235,6,'bloom',false)
+    satellites(3.23,1,10)
+    pair(3.89,.317,.53,.19,0,'willow')
+  }
+ }
+ encore(t){
+  if(t-this.lastExtra<1.55)return
+  this.lastExtra=t
+  const colors=this.pairs[Math.floor(Math.random()*this.pairs.length)]
+  for(const side of [-1,1])this.shell(t+.06,side*.304,.69,.21,colors[0],'comet',false)
+  this.shell(t+.39,0,.414,.31,colors[1],'palm',false)
+  this.shell(t+.54,0,.414,.185,colors[2],'ring',false)
  }
  draw(t){
-  const {w,h,cx,ht}=scene,top=this.top,D=this.span,B=this.height,R=this.radius
-  if(this.finished)return
+  const {w,h,cx,ht,tower}=scene,top=this.top,D=this.span,B=this.height,R=this.radius
+  // Do not accumulate particles or play missed cues after a hidden tab resumes.
+  this.next=Math.max(this.next,Math.floor(t/this.period)-1)
+  while(this.next*this.period<t+1)this.cue(this.next++)
+  this.shells=this.shells.filter(s=>s.time+s.life+.32>=t)
   g.clearRect(0,0,w,h)
-  if(t>this.end){this.finished=true;return}
   g.save();g.globalCompositeOperation='lighter';g.lineCap='round'
-  const stroke=Math.min(1.9,Math.max(.8,R/390))
-  // Subtle amber sky glow and distant light behind the windows.
+  const unit=Math.min(1.85,Math.max(.72,R/367))
   const light=(x,y,r,c,a)=>{
-   g.globalAlpha=Math.min(1,Math.max(0,a))
+   if(a<.012)return
+   g.globalAlpha=Math.min(1,a)
    g.drawImage(scene.flames[c],x-r,y-r,r*2,r*2)
   }
   for(const shell of this.shells){
-   const {time,x,y,r,kind,stars,duration,palette}=shell
+   const {time,x,y,r,shape,stars,life,tail,color}=shell
    const dt=t-time
-   if(dt<(shell.launch?-.85:0)||dt>duration)continue
+   if(dt<(shell.launch?-.79:0))continue
    const X=cx+x*D,Y=top+y*B,radius=R*r
-   const [base,core,tip,c]=palette
+   const [base,hot,tip]=this.colors[color]
    if(reduce){
-    if(dt>0)light(X,Y,Math.min(radius,52),c,Math.sin(Math.PI*dt/duration)*.68)
+    if(dt>0)light(X,Y,radius,color,Math.sin(Math.PI*dt/life)*.74)
     continue
    }
    if(dt<0){
-    const u=-dt/.85
-    const target=top+B+ht*.22
-    const dx=D*(.62*x+(time%1-.5)*.28)
-    for(let j=0;j<19;j++){
-     const q=u+.009*j
+    const target=top+B+ht*.16,dx=D*(.7*x+(time%1-.5)*.24)
+    for(let j=0;j<23;j++){
+     const q=-dt/.79+.008*j
      if(q>1)break
-     const fade=1-j/19
-     const xx=X-dx*q+Math.sin(6*q)*radius*.036
-     const yy=Y+(target-Y)*Math.pow(q,1.58)
-     light(xx,yy,(j?4.6:17)*stroke,0,fade)
-     if(j%2===1)light(xx+Math.sin(j*41+t*5)*3,yy+6,3*stroke,1,.67*fade)
+     const alpha=1-j/23
+     const xx=X-dx*q+Math.sin(5*q)*radius*.045,yy=Y+(target-Y)*q**1.52
+     light(xx,yy,(j?5:18)*unit,j?0:1,alpha)
+     if(j%2)light(xx+Math.sin(j*45+t*9)*3,yy+4,3*unit,1,.67*alpha)
     }
     continue
    }
-   const willow=kind==='willow',palm=kind==='palm',ring=kind==='ring'
-   const age=dt/duration,flash=Math.exp(-dt*7)
-   light(X,Y,radius*1.94,c,flash*.72+.125*(1-age))
-   if(dt<.46)light(X,Y,radius*.48,1,flash)
-   const drag=willow?.32:palm?.37:ring?.086:.184
-   const lifeGlow=Math.min(1,(1-age)*2.4)
-   const tail=Math.min(dt,drag*(.55+Math.min(1,dt*2)))
-   // Draw a brighter leading edge over long, thinning ballistic trails.
+   const age=dt/life,flash=Math.exp(-dt*8)
+   const long=shape==='willow'||shape==='comet'||shape==='palm'
+   const fine=shape==='snow'||shape==='ring'||shape==='orbit'||shape==='star'||shape==='spiral'
+   light(X,Y,radius*2.18,color,.76*flash+.2*(1-age))
+   if(r>.15&&age<.9){
+    // Slow, diffuse clouds catch light as the outer shell opens.
+    for(let j=0;j<9;j++){
+     const star=stars[j*7],d=radius*(.22+.45*age)
+     light(X+d*star.u,Y+d*star.v+age*age*radius*.24,radius*(.68+age*.6),color,.086*Math.sin(age*3.49))
+    }
+   }
+   if(dt<.65){
+    light(X,Y,radius*.52,1,flash)
+    g.save();g.translate(X,Y);g.scale(1,.035)
+    light(0,0,radius*1.38,color,.85*flash);g.restore()
+   }
+   // Project the burst through a shallow perspective. The head and each
+   // ember are sampled on the same trajectory, at different burn times.
+   const seg=long?10:fine?3:5
+   const step=tail/seg
+   const fade=Math.max(0,Math.min(1,(1.04-age)*2.75))
+   const trails=shell.trails??=new Float32Array(stars.length*(seg+1)*2)
+   for(let j=0;j<stars.length;j++){
+    const p=stars[j],a=dt-p.delay
+    p.live=a>=0&&a<p.life
+    if(!p.live)continue
+    const size=radius*(1+p.depth*(fine?.014:.078))
+    let idx=2*j*(seg+1)
+    for(let k=0;k<=seg;k++){
+     const q=Math.max(0,a-k*step)
+     const len=size*(1-Math.exp(-p.speed*q))
+     let u=p.u,v=p.v
+     if(p.twist){
+      const angle=p.twist*q,cos=Math.cos(angle),sin=Math.sin(angle)
+      u=p.u*cos-p.v*sin;v=p.u*sin+p.v*cos
+     }
+     const drift=long?Math.sin(p.phase+q*3.2)*q*unit:0
+     trails[idx++]=X+u*len+drift
+     trails[idx++]=Y+v*len+size*p.gravity*q*q
+    }
+   }
    for(let layer=0;layer<3;layer++){
-    const u=layer===0?tail:layer===1?tail*.5:tail*.13
-    g.lineWidth=stroke*(layer===0?1.7:layer===1?.98:.86)
-    g.globalAlpha=lifeGlow*(layer===0?.135:layer===1?.45:.87)
-    g.strokeStyle=layer===2?core:base;g.beginPath()
+    g.lineWidth=unit*(layer===0?2.05:layer===1?.98:.8)
+    g.globalAlpha=fade*(layer===0?.094:layer===1?.43:.91)*(fine?.68:1)
+    g.strokeStyle=layer===2?hot:base
+    g.beginPath()
+    const end=layer===0?seg:layer===1?Math.ceil(seg*.58):1
     for(let j=0;j<stars.length;j++){
-     const p=stars[j],a=dt-p.shift
-     if(a<0||a>p.life)continue
-     const b=Math.max(0,a-u)
-     const now=radius*(1-Math.exp(-p.speed*a)),prev=radius*(1-Math.exp(-p.speed*b))
-     const sway=willow?Math.sin(p.phase+dt*3)*dt*1.8:0
-     const x1=X+now*p.ux+sway,y1=Y+now*p.uy+radius*p.fall*a*a
-     g.moveTo(X+prev*p.ux+sway,Y+prev*p.uy+radius*p.fall*b*b)
-     g.lineTo(x1,y1)
-     if(layer===2){p.x=x1;p.y=y1}
+     if(!stars[j].live)continue
+     let idx=2*j*(seg+1)
+     g.moveTo(trails[idx],trails[idx+1])
+     for(let k=0;k<end;k++){idx+=2;g.lineTo(trails[idx],trails[idx+1])}
     }
     g.stroke()
    }
    for(let j=0;j<stars.length;j++){
     const p=stars[j]
-    if(dt<p.shift||dt-p.shift>p.life)continue
-    const fade=Math.min(1,(p.life-dt+p.shift)*2.7)
-    const twinkle=.58+.42*Math.sin(dt*17+p.phase)
-    const intensity=fade*(.48+.52*twinkle)
-    const size=(palm?9:willow?7:ring?8:7.5)*stroke
-    light(p.x,p.y,size,c,intensity)
-    if((j%3===0||ring)&&twinkle>.32){
-     g.globalAlpha=fade*twinkle;g.fillStyle=tip
-     g.fillRect(p.x-.68*stroke,p.y-.68*stroke,1.36*stroke,1.36*stroke)
+    if(!p.live)continue
+    const idx=2*j*(seg+1),px=trails[idx],py=trails[idx+1]
+    const sparkle=.5+.5*Math.sin((14+p.depth*4)*dt+p.phase)
+    const strength=Math.min(1,(p.life-dt+p.delay)*3.6)*(.52+.48*sparkle)
+    const size=(long?11:fine?8.5:9.5)*unit*(1+.17*p.depth)
+    // From colored stars to pale, twinkling magnesium points at the tips.
+    const burn=age>.45&&j%3===0?1:color
+    light(px,py,size,burn,strength)
+    g.fillStyle=tip;g.globalAlpha=strength
+    const dot=unit*(.59+.22*sparkle)
+    g.fillRect(px-dot,py-dot,2*dot,2*dot)
+    if(j%8===0&&sparkle>.77&&dt>.22){
+     const ray=(sparkle-.77)*25*unit
+     g.globalAlpha=.87*strength
+     g.fillRect(px-ray,py-.33*unit,ray*2,.66*unit)
+     g.fillRect(px-.33*unit,py-ray,.66*unit,ray*2)
     }
-    // A few bright points scintillate as the burning stars slow down.
-    if(j%9===0&&twinkle>.82&&dt>.26){
-     const span=(twinkle-.82)*23*stroke
-     g.globalAlpha=.87*fade;g.fillStyle=core
-     g.fillRect(p.x-span,p.y-.35*stroke,span*2,.7*stroke)
-     g.fillRect(p.x-.35*stroke,p.y-span,.7*stroke,span*2)
+    // Individual stars split at different heights, scattering micro-stars
+    // along curling ballistic arcs. Delayed ignition keeps the sky alive.
+    if(r>.118&&j%(fine?4:3)===0){
+     const q=dt-p.delay-(.33+p.phase*.108)
+     if(q>0&&q<.92){
+      const spread=radius*(fine?.083:.163)*(1-Math.exp(-3.7*q))
+      const ignite=Math.min(1,q*18)*(1-q/.92)
+      for(let k=0;k<7;k++){
+       const angle=p.phase+k*2.4
+       const dx=Math.sin(angle)*spread*(.46+.085*k),dy=Math.cos(angle)*spread
+       const xx=px+dx,yy=py+dy+radius*q*q*.14
+       const twinkle=.5+.5*Math.sin(angle*3+q*22)
+       const glow=ignite*(.25+.75*twinkle)
+       if(k%2===0)light(xx,yy,(5+3*twinkle)*unit,j%2?color:0,glow)
+       g.globalAlpha=glow;g.fillStyle=k%2?tip:'#fff6dc'
+       g.fillRect(xx,yy,unit*1.26,unit*1.26)
+      }
+     }
     }
-    if(!ring&&j%2===0){
-     const n=willow?7:palm?6:3
-     g.fillStyle=tip
-     for(let k=1;k<=n;k++){
-      const q=dt-p.shift-k*.062
-      if(q<0)break
-      const l=radius*(1-Math.exp(-p.speed*q)),xx=X+l*p.ux,yy=Y+l*p.uy+radius*p.fall*q*q
-      g.globalAlpha=(1-k/(n+1))*fade*(.38+.45*Math.abs(Math.sin(p.phase+k*7+t*11)))
-      g.fillRect(xx+Math.sin(k+p.phase)*1.73,yy+1.4*Math.cos(k+p.phase),stroke,stroke)
+    if(!fine&&j%2===0){
+     for(let k=1;k<=seg;k++){
+      if(dt-p.delay<step*k)break
+      const q=idx+2*k
+      const dust=.5+.5*Math.sin(p.phase+k*7+t*11)
+      g.globalAlpha=(1-k/(seg+1))*strength*dust
+      g.fillRect(trails[q]+Math.sin(k+p.phase)*2.2,trails[q+1]+1.6*Math.cos(k+p.phase),unit*1.3,unit*1.3)
      }
     }
    }
   }
-  // Keep the greeting legible on short screens.
+  // Only the sky is illuminated. Follow the live 3D roofline through zoom
+  // and rotation rather than drawing launch trails over the clock or facade.
+  if(tower?.unit){
+   const u=tower.unit/4.65,z=tower.depth
+   g.globalCompositeOperation='destination-out';g.globalAlpha=1
+   g.fillStyle='#000';g.beginPath()
+   for(let i=0;i<584;i++){
+    let j=0
+    while(j<400&&z[i+j*584]===-100)j++
+    if(j<400)g.rect(cx+(i-292)*u-.4,tower.y+(j-200)*u,u+1,h)
+   }
+   g.fill()
+  }
   g.globalCompositeOperation='destination-in';g.globalAlpha=1
-  const mask=g.createLinearGradient(0,top-3,0,top+B+ht*.1)
-  mask.addColorStop(0,'transparent');mask.addColorStop(.14,'#000')
-  mask.addColorStop(.80,'#000');mask.addColorStop(1,'transparent')
+  const mask=g.createLinearGradient(0,top-2,0,top+B+ht*.17)
+  mask.addColorStop(0,'transparent');mask.addColorStop(.106,'#000')
+  mask.addColorStop(.77,'#000');mask.addColorStop(1,'transparent')
   g.fillStyle=mask;g.fillRect(0,0,w,h)
   g.restore()
  }

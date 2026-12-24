@@ -78,6 +78,8 @@ function transform(to,spark=true){
   if(spark)scene.spark(scene.cx,scene.cy,.52,36)
   return
  }
+ if(!to)clearSky()
+ $('watch').textContent=to?'Full show':'Fireworks'
  requested=!!to
  if(to&&!scene.tower){guide.textContent='Gathering stars…';prepare();return}
  if(to){scene.manualIntro=false;scene.opening=Field.duration}
@@ -187,6 +189,7 @@ function stop(){
  preview.getContext('2d').clearRect(0,0,preview.width,preview.height)
 }
 function show(mode){
+ if(mode==='camera'||mode==='reveal')clearSky()
  phase=mode;panel.hidden=mode==='card'
  root.classList.toggle('revealing',mode==='reveal')
  $('waiting').hidden=mode!=='reveal'||!!scene.tower
@@ -199,8 +202,9 @@ function hide(){
  overlay.hidden=true;root.removeAttribute('inert')
 }
 function closeCard(){
- stop();hide();show('card');showSky=null;scene.party=0;revealAt=0
- transform(scene.dest,false);handBtn.focus({preventScroll:true})
+ const leaving=phase==='party'||phase==='reveal'
+ stop();hide();show('card');scene.party=0;revealAt=0
+ transform(leaving?0:scene.dest,false);handBtn.focus({preventScroll:true})
 }
 function dialog(msg=''){
  stop();show('card')
@@ -218,7 +222,9 @@ $('leave').onclick=$('return').onclick=$('back').onclick=closeCard
 overlay.onclick=e=>{if(e.target===overlay)closeCard()}
 $('watch').onclick=$('replay').onclick=()=>{
  if(!unlocked||!overlay.hidden||!['card','party'].includes(phase))return
- play();celebrate(performance.now())
+ play()
+ if(phase==='party'&&showSky){showSky.encore((performance.now()-started)/1000);return}
+ celebrate(performance.now())
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&(!overlay.hidden||phase!=='card'))closeCard()})
 const unavailable='Camera unavailable. Allow camera access in your browser and try again.'
@@ -401,22 +407,26 @@ function drawExample(canvas,now){
 }
 function celebrate(now){
  if(!unlocked)return
- const replay=phase==='party'
  stop();hide();pressed=null;scene.dragging=false;scene.v=0
  scene.opening=Field.duration;scene.manualIntro=false;scene.yaw=scene.tower?.home??0
- if(replay){fireworks(now);return}
  requested=false;revealAt=0;showSky=null
  show('reveal')
  $('leave').focus({preventScroll:true})
  if(!scene.tower)prepare()
  else scene.dest=1
 }
-function fireworks(now){
- if(!unlocked||!scene.tower||scene.k!==1)return
- show('party');started=now
- $('replay').focus({preventScroll:true})
+function clearSky(){
+ showSky=null;g.clearRect(0,0,scene.w,scene.h)
+}
+function startShow(now){
+ started=now
  showSky=new FireworkShow()
  showSky.layout()
+}
+function fireworks(now){
+ if(!unlocked||!scene.tower||scene.k!==1)return
+ show('party');startShow(now)
+ $('replay').focus({preventScroll:true})
 }
 function frame(now){
  const quiet=reduce&&!scene.manualIntro&&!pressed&&scene.k===scene.dest
@@ -433,9 +443,12 @@ function frame(now){
    // Let the original building stand on its own before the first launch.
    if(phase==='reveal'&&scene.tower&&scene.k===1){
     if(!revealAt)revealAt=now
-    if(now-revealAt>=650)fireworks(now)
+    if(now-revealAt>=320)fireworks(now)
    }
-   if(phase==='party')showSky.draw((now-started)/1000)
+   if(unlocked&&scene.dest===1&&scene.k===1&&(phase==='party'||phase==='card')){
+    if(!showSky)startShow(now)
+    showSky.draw((now-started)/1000)
+   }
   }
   lastDraw=now
  }
