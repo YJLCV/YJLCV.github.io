@@ -4,54 +4,72 @@ class FireworkShow {
  constructor(){
   this.shells=[]
   this.palettes=[
-   ['#ffbc58','#fff4bb','#ffd080',0],
-   ['#7bece8','#d1ffff','#8fe2f8',2],
-   ['#ff816c','#ffe0aa','#ffba8d',3],
-   ['#ffdf95','#fffefa','#fff4d2',1]
+   ['#ffac38','#fff0a4','#ffe493',0], // gold
+   ['#19cfef','#93f7ff','#72faff',2], // ice
+   ['#ff6d31','#ffd690','#ffb84b',3],
+   ['#ffdfab','#fffefe','#fff7e4',1],
+   ['#8a55ff','#debaff','#d4a0ff',4],
+   ['#15da94','#90ffd5','#57ffb6',5],
+   ['#ff293a','#ffa88b','#ff594a',6],
+   ['#3466ff','#94bdff','#73aaff',7]
   ]
-  const add=(time,x,y,r,palette,kind='peony')=>{
-   const heart=kind==='heart',willow=kind==='willow',salute=kind==='salute',ring=kind==='ring'
-   const count=heart?242:willow?148:salute?39:ring?102:125
-   const stars=[],duration=willow?3.45:heart?2.37:salute?1.14:2.07
+  const add=(time,x,y,r,palette,kind='peony',launch=true)=>{
+   const willow=kind==='willow',salute=kind==='salute',ring=kind==='ring',palm=kind==='palm'
+   const count=willow?139:salute?38:ring?86:palm?54:119
+   const stars=[],duration=willow?3.38:salute?1.04:ring?1.68:palm?2.32:2.02
+   const rotation=Math.random()*tau
    for(let i=0;i<count;i++){
-    const a=6.283185*(i+.44*Math.random())/count
-    let length=ring?.99+.032*Math.random():willow?.65+.45*Math.random():.26+.8*Math.sqrt(1-Math.random()**2)
-    let ux=Math.cos(a)*length,uy=Math.sin(a)*length
-    if(heart){
-     const [u,v]=heartPoint(a)
-     const scale=i%3===0?.85:1
-     ux=u*scale+.016*(Math.random()-.5);uy=v*scale+.016*(Math.random()-.5)
-    }
-    if(willow)uy=uy*.84-.22
-    const life=duration*(.74+.26*Math.random())
-    const fall=heart?.041:willow?.23+Math.random()*.09:.19+Math.random()*.08
-    const speed=heart?3.8:willow?1.97:2.68+Math.random()
-    stars.push({ux,uy,life,fall,speed,phase:Math.random()*6.28,shift:Math.random()*.05})
+    // Bundle palm stars in nine broad fronds. Peonies project a sphere.
+    const a=rotation+(palm?Math.floor(i/6)*tau/9+.049*(Math.random()-.5):tau*(i+.56*Math.random())/count)
+    const length=ring?.98+.034*Math.random():willow||palm?.69+.39*Math.random():.14+.91*Math.sqrt(1-Math.random()**2)
+    const ux=Math.cos(a)*length,uy=willow?Math.sin(a)*length*.87-.19:Math.sin(a)*length
+    const life=duration*(.72+.28*Math.random())
+    const fall=willow?.21+Math.random()*.082:ring?.094:.15+Math.random()*.08
+    const speed=willow?1.85:palm?2.24:ring?3.8:2.7+Math.random()
+    stars.push({ux,uy,life,fall,speed,phase:Math.random()*tau,shift:Math.random()*.052})
    }
-   this.shells.push({time,x,y,r,kind,stars,duration,palette:this.palettes[palette]})
+   this.shells.push({time,x,y,r,kind,stars,duration,launch,palette:this.palettes[palette]})
   }
-  // A single heart, then bouquets chasing one another across the roof.
-  add(1.08,0,.48,.335,2,'heart')
-  add(1.65,-.365,.64,.14,0)
-  add(1.89,.36,.57,.155,3)
-  add(2.64,-.23,.32,.25,1)
-  add(2.84,-.23,.32,.123,3,'ring')
-  add(3.13,.25,.41,.274,2)
-  add(3.26,.25,.41,.15,0,'ring')
-  add(3.75,0,.31,.36,0,'willow')
-  for(let i=0;i<7;i++)add(4.25+i*.116,(i-3)*.132,.79-.19*Math.sin(i*.524),.092,3,'salute')
-  add(5.45,-.34,.44,.215,2);add(5.6,.33,.44,.212,1)
-  add(6.1,0,.43,.32,3,'ring')
-  add(6.18,0,.43,.23,0)
-  add(7.13,-.29,.32,.251,0,'willow');add(7.21,.29,.32,.25,0,'willow')
-  add(7.66,0,.46,.315,2,'heart')
-  for(let i=0;i<4;i++)for(const side of [-1,1]){
-   add(8.42+i*.107,side*(.405-.098*i),.74-.11*i,.122,i%2?0:3,'salute')
+  // Separate ignition times let the core open inside a growing outer shell.
+  const bouquet=(t,x,y,r,outer,inner)=>{
+   add(t,x,y,r,outer)
+   add(t+.17,x,y,r*.62,inner,'ring',false)
+   add(t+.31,x,y,r*.34,3,'salute',false)
   }
-  add(9.08,0,.27,.405,0,'willow')
-  add(9.26,-.354,.44,.18,3);add(9.32,.354,.44,.18,3)
-  add(9.63,0,.4,.25,3,'peony')
-  this.end=12.85
+  // A gold crown and two staggered sprays over the clock tower.
+  bouquet(.87,0,.44,.345,0,6)
+  add(1.23,-.32,.63,.17,5)
+  add(1.43,.34,.57,.155,1)
+  add(1.62,0,.44,.25,3,'palm',false)
+  // Cool double blooms followed by a low fan of champagne crackles.
+  bouquet(2.38,-.236,.415,.253,7,1)
+  bouquet(2.72,.217,.38,.274,4,0)
+  add(3.07,0,.49,.28,0,'palm')
+  for(let i=0;i<9;i++)add(3.44+i*.082,(i-4)*.105,.757-.16*Math.sin(i*Math.PI/8),.093,i%2?0:3,'salute')
+  add(4.37,0,.35,.373,0,'willow')
+  add(4.64,-.35,.53,.154,6)
+  add(4.92,.35,.54,.162,5)
+  // A blue shell breaks into smaller silver and turquoise clusters.
+  add(5.67,0,.46,.318,7)
+  add(5.81,0,.46,.18,4,'palm',false)
+  for(let i=0;i<8;i++){
+   const a=(i+.5)*tau/8
+   add(6.22+(i%3)*.074,.31*Math.cos(a),.466+.302*Math.sin(a),.089,i%2?1:3,'salute',false)
+  }
+  add(6.55,0,.46,.2,0,'ring',false)
+  add(7.02,-.282,.38,.244,0,'willow')
+  add(7.17,.29,.407,.244,0,'willow')
+  bouquet(7.64,.012,.405,.28,6,3)
+  // Fan inward, then let a long gold curtain fall behind the building.
+  for(let i=0;i<4;i++)for(const side of [-1,1])
+   add(8.24+i*.115,side*(.409-.092*i),.72-.099*i,.108,i%2?3:5,'salute')
+  add(8.98,0,.32,.404,0,'willow')
+  add(9.16,-.324,.49,.184,4)
+  add(9.34,.31,.505,.204,1)
+  bouquet(9.64,0,.437,.29,0,3)
+  add(10.24,-.235,.52,.164,0,'palm')
+  add(10.37,.241,.496,.176,0,'palm')
+  this.end=Math.max(...this.shells.map(s=>s.time+s.duration))
  }
  layout(){
   this.top=document.querySelector('header').getBoundingClientRect().bottom
@@ -74,7 +92,7 @@ class FireworkShow {
   for(const shell of this.shells){
    const {time,x,y,r,kind,stars,duration,palette}=shell
    const dt=t-time
-   if(dt<-.85||dt>duration)continue
+   if(dt<(shell.launch?-.85:0)||dt>duration)continue
    const X=cx+x*D,Y=top+y*B,radius=R*r
    const [base,core,tip,c]=palette
    if(reduce){
@@ -96,11 +114,11 @@ class FireworkShow {
     }
     continue
    }
-   const willow=kind==='willow',heart=kind==='heart',ring=kind==='ring'
+   const willow=kind==='willow',palm=kind==='palm',ring=kind==='ring'
    const age=dt/duration,flash=Math.exp(-dt*7)
-   light(X,Y,radius*1.94,c,flash*.78+.058*(1-age))
+   light(X,Y,radius*1.94,c,flash*.72+.125*(1-age))
    if(dt<.46)light(X,Y,radius*.48,1,flash)
-   const drag=willow?.28:heart?.067:.147
+   const drag=willow?.32:palm?.37:ring?.086:.184
    const lifeGlow=Math.min(1,(1-age)*2.4)
    const tail=Math.min(dt,drag*(.55+Math.min(1,dt*2)))
    // Draw a brighter leading edge over long, thinning ballistic trails.
@@ -127,15 +145,22 @@ class FireworkShow {
     if(dt<p.shift||dt-p.shift>p.life)continue
     const fade=Math.min(1,(p.life-dt+p.shift)*2.7)
     const twinkle=.58+.42*Math.sin(dt*17+p.phase)
-    const intensity=fade*(heart?.94:.41+.59*twinkle)
-    const size=(heart?10:willow?7:6)*stroke
+    const intensity=fade*(.48+.52*twinkle)
+    const size=(palm?9:willow?7:ring?8:7.5)*stroke
     light(p.x,p.y,size,c,intensity)
-    if((j%4===0||heart)&&twinkle>.35){
+    if((j%3===0||ring)&&twinkle>.32){
      g.globalAlpha=fade*twinkle;g.fillStyle=tip
      g.fillRect(p.x-.68*stroke,p.y-.68*stroke,1.36*stroke,1.36*stroke)
     }
-    if(!ring&&!heart&&j%2===0){
-     const n=willow?6:3
+    // A few bright points scintillate as the burning stars slow down.
+    if(j%9===0&&twinkle>.82&&dt>.26){
+     const span=(twinkle-.82)*23*stroke
+     g.globalAlpha=.87*fade;g.fillStyle=core
+     g.fillRect(p.x-span,p.y-.35*stroke,span*2,.7*stroke)
+     g.fillRect(p.x-.35*stroke,p.y-span,.7*stroke,span*2)
+    }
+    if(!ring&&j%2===0){
+     const n=willow?7:palm?6:3
      g.fillStyle=tip
      for(let k=1;k<=n;k++){
       const q=dt-p.shift-k*.062

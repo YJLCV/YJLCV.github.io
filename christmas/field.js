@@ -10,7 +10,7 @@ class Field{
   const rand=()=>((seed=1664525*seed+1013904223>>>0)/4294967296)
   this.dust=Array.from({length:1260},()=>[rand(),rand(),rand(),rand(),rand()])
   this.specks=Array.from({length:4700},()=>[rand(),rand(),rand(),rand()])
-  this.flames=['255,177,76','255,234,192','119,222,236','255,123,75'].map(rgb=>{
+  this.flames=['255,177,76','255,234,192','119,222,236','255,123,75','152,104,255','61,255,174','255,55,65','70,152,255'].map(rgb=>{
    let c=document.createElement('canvas');c.width=c.height=104
    let g=c.getContext('2d'),a=g.createRadialGradient(52,52,0,52,52,52)
    for(let [k,v] of [[0,1],[.042,.98],[.1,.51],[.23,.18],[.49,.053],[.77,.013],[1,0]])a.addColorStop(k,'rgba('+rgb+','+v+')')
