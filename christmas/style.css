@@ -116,3 +116,8 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 .revealing footer,.revealing #turn{visibility:hidden}
 #waiting{position:absolute;bottom:8%;width:100%;font:italic 24px Christmas,serif;color:#f4d299}
 @media(max-height:570px){#watch{height:40px;font-size:14px}.unlocked #hands{width:40px}}
+
+#intro{position:absolute;top:max(16px,env(safe-area-inset-top));left:clamp(12px,2.7vw,52px);width:44px;height:44px;color:var(--gold);display:grid;place-items:center}
+#intro svg{width:24px}
+#intro[hidden],.camera #intro,.celebrating #intro,.revealing #intro{display:none}
+@media(max-width:600px){#intro{top:max(4px,env(safe-area-inset-top));left:6px}}

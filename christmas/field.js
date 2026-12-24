@@ -1,10 +1,12 @@
 /* A rotating point field, projected into a luminous density map. */
 class Field{
+ static get duration(){return 6.2}
  constructor(canvas){
   this.canvas=canvas; this.g=canvas.getContext('2d',{alpha:false})
   this.layer=document.createElement('canvas');this.l=this.layer.getContext('2d')
   this.halo=document.createElement('canvas');this.b=this.halo.getContext('2d')
-  this.opening=matchMedia('(prefers-reduced-motion:reduce)').matches?5:0
+  this.initialTime=matchMedia('(prefers-reduced-motion:reduce)').matches?4.4:0
+  this.opening=this.initialTime
   this.t=0;this.spin=.22;this.v=0;this.k=0;this.dest=0;this.heading=0
   this.sparks=[];this.party=0;this.yaw=.76
   let seed=1984
@@ -20,6 +22,7 @@ class Field{
   this.N=74880
   this.p=new Float32Array(this.N*12)
   this.fir=new Fir(this,rand)
+  this.star=new Starfall(rand)
  }
  resize(w,h,dpr,upper,lower){
   this.w=w;this.h=h
@@ -64,7 +67,7 @@ class Field{
   g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#030708';g.fillRect(0,0,w,h)
   g.globalCompositeOperation='lighter'
   const a=g.createRadialGradient(cx,cy,0,cx,cy,ht*1.15)
-  a.addColorStop(0,'#092627');a.addColorStop(.51,'#041313');a.addColorStop(1,'#000000')
+  a.addColorStop(0,'#062324');a.addColorStop(.51,'#031111');a.addColorStop(1,'#000000')
   g.fillStyle=a;g.fillRect(0,0,w,h)
   this.glow(cx,cy+ht*.22,ht*.88,0,.22*(1-k))
   this.glow(cx,cy+ht*.1,ht*.95,0,.14*k)
@@ -95,17 +98,18 @@ class Field{
    }
   }
  }
- draw(dt){
-  this.opening=Math.min(5,this.opening+dt*(this.dest||this.dragging?3.7:1))
+ draw(dt,elapsed=dt){
+  this.opening=Math.min(Field.duration,this.opening+elapsed)
+  if(this.opening===Field.duration)this.manualIntro=false
   const opening=this.opening,flight=this.fir.flight
   this.t+=dt
   const {t,g,cx,cy,ht,sp,rad,p,lw,lh,scale}=this
   if(!this.tower)this.dest=0
-  if(opening>=3.25)this.k+=Math.sign(this.dest-this.k)*Math.min(Math.abs(this.k-this.dest),dt*.59)
+  if(opening>=Field.duration)this.k+=Math.sign(this.dest-this.k)*Math.min(Math.abs(this.k-this.dest),dt*.59)
   let k=this.k*this.k*(3-2*this.k),explode=Math.sin(k*Math.PI),scatter=explode*explode
   this.v*=Math.exp(-4*dt)
   if(!this.dragging){
-   this.spin+=dt*(.165+this.v)
+   this.spin+=dt*(.165+this.v+.76*Math.max(0,1-opening/4.42))
    this.heading+=dt*(this.v-this.heading*1.1)
   }
   this.atmosphere(t,k)
@@ -130,7 +134,7 @@ class Field{
   const soil=ht*.358, pixels=this.bitmap.data
   pixels.fill(0)
   const sun=[],aa=Math.cos(t*1.9),bb=Math.sin(t*1.9)
-  if(k<1)for(let i=0;i<this.N;i++){
+  if(k<1&&opening>.78)for(let i=0;i<this.N;i++){
    let o=i*12,px=p[o],py=p[o+1],pz=p[o+2]
    let z=pz*ca-px*sa,u=px*ca+pz*sa
    let X=u*soil*(1+.094*z),Y=ht*((py-.5)+z*(.052+.045*(py-.5)))
@@ -141,28 +145,24 @@ class Field{
    let rr=1.14,gr=.61+.3*(1-c),bl=.22+.4*(1-c)
    if(c<.43){rr=.21+c;gr=.7+.19*c;bl=.28+.31*c}
    else if(c<.64){rr=.89;gr=.95;bl=.93}
-   if(opening<3.72){
-    const j=i*5,s=Math.max(0,Math.min(1,(opening-flight[j])*flight[j+4]))
+   if(opening<5.2){
+    const j=i*5,s=Math.min(1,(opening-flight[j])*flight[j+4])
+    if(s<=0)continue
     if(s<1){
-     const blend=s*s*(3-2*s),loose=1-blend
-     const angle=flight[j+2]-opening*2.45+loose*1.81+blend*1.36
-     const r=flight[j+1]*(.73+.27*Math.cos(opening*2.7))
-     const sine=Math.sin(angle)
-     const pitch=.19+.18*Math.sin(opening*1.72)
-     const x0=Math.cos(angle)*r
-     const y0=.145+sine*r*pitch+flight[j+3]+.155*x0
-     const curl=Math.sin(s*Math.PI)
-     const rot=loose*4.6
-     X=ht*(loose*x0+blend*.358*(u*Math.cos(rot)+z*Math.sin(rot)))
-     Y=ht*(loose*y0+blend*(py-.5+z*.052)-curl*(.18+.075*sine))
-     a=a*blend+(.046+.055*tw+.046*curl)*loose
-     if(i%15===0)a+=.36*loose*(.44+tw)
-     a*=Math.min(1,opening*2.9)
+     // Inward flight curls around the 3D branch before settling onto it.
+     const loose=(1-s)*(1-s),curl=Math.sin(s*Math.PI)
+     const angle=flight[j+2]+loose*3.4
+     const radius=flight[j+1]*loose
+     X+=ht*radius*Math.cos(angle)
+     Y+=ht*(loose*flight[j+3]+radius*Math.sin(angle)*.27+.066*curl)
+     a=(a*s+(.13+.19*tw+.12*flight[j+1])*curl)*Math.min(1,s*4)
+     rr+=(1.12-rr)*curl;gr+=(.74-gr)*curl;bl+=(.29-bl)*curl
     }
    }
-   if(opening>3&&opening<4.4){
-    const dist=(py-(opening-3.12)*1.14)*9
-    a*=1+1.1/(1+dist*dist)
+   if(opening>4.32&&opening<5.96){
+    const dist=(py-(opening-4.42)*.84)*13
+    const wave=1/(1+dist*dist)
+    a*=1+1.46*wave;rr+=wave*.76;gr+=wave*.18
    }
    if(k>0){
     const z2=p[o+11]*C-p[o+9]*S

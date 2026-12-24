@@ -29,9 +29,9 @@ function play(){if(!silent&&music.paused)music.play().catch(syncMusic)}
 music.onpause=music.onplay=syncMusic
 music.volume=.56
 $('sound').onclick=()=>{silent=!music.paused;if(silent)music.pause();else play()}
-const unlockKey='christmas.finger-heart.v1'
+// Access lasts only for the current visit, including any number of replays.
 let unlocked=false,buildingPromise,requested=false,revealAt=0
-try{unlocked=localStorage.getItem(unlockKey)==='yes'}catch{}
+
 function updateAccess(){
  root.classList.toggle('unlocked',unlocked)
  $('watch').hidden=!unlocked
@@ -43,7 +43,6 @@ function updateAccess(){
 updateAccess()
 function unlock(){
  unlocked=true
- try{localStorage.setItem(unlockKey,'yes')}catch{}
  updateAccess()
 }
 function loadBuilding(){
@@ -67,7 +66,12 @@ function prepare(){
   else if(requested){requested=false;guide.textContent='Tap to reload the building'}
  })
 }
-if(unlocked)prepare()
+function playIntro(){
+ if(phase!=='card'||!overlay.hidden||scene.dest||scene.k)return
+ scene.opening=scene.v=0;scene.spin=.22;scene.sparks.length=0
+ scene.manualIntro=true
+}
+$('intro').onclick=playIntro
 function transform(to,spark=true){
  if(phase!=='card'||!overlay.hidden)return
  if(!unlocked){
@@ -76,8 +80,10 @@ function transform(to,spark=true){
  }
  requested=!!to
  if(to&&!scene.tower){guide.textContent='Gathering stars…';prepare();return}
+ if(to){scene.manualIntro=false;scene.opening=Field.duration}
  scene.dest=to;scene.v=0
  $('building').hidden=!to
+ $('intro').hidden=!!to
  if(to)scene.yaw=scene.tower.home
  if(spark)scene.spark(scene.cx,scene.cy,.89,120)
  toggle.setAttribute('aria-label',to?'Return to the tree':'Reveal the HKU Main Building')
@@ -379,7 +385,7 @@ function celebrate(now){
  if(!unlocked)return
  const replay=phase==='party'
  stop();hide();pressed=null;scene.dragging=false;scene.v=0
- scene.opening=5;scene.yaw=scene.tower?.home??0
+ scene.opening=Field.duration;scene.manualIntro=false;scene.yaw=scene.tower?.home??0
  if(replay){fireworks(now);return}
  requested=false;revealAt=0;showSky=null
  show('reveal')
@@ -395,7 +401,8 @@ function fireworks(now){
  showSky.layout()
 }
 function frame(now){
- if(!document.hidden&&now-lastDraw>=(phase==='camera'?30:reduce&&!pressed&&scene.k===scene.dest?90:21)){
+ const quiet=reduce&&!scene.manualIntro&&!pressed&&scene.k===scene.dest
+ if(!document.hidden&&now-lastDraw>=(phase==='camera'?30:quiet?90:21)){
   if(!overlay.hidden&&!$('example').hidden)drawExample($('example'),now)
   if(phase==='camera'){
    camera(now)
@@ -403,7 +410,8 @@ function frame(now){
   }
   else{
    if(phase==='party')scene.party=Math.min(1,(now-started)/840)
-   scene.draw(Math.min(.1,(now-lastDraw)/1000)*(reduce&&!pressed&&scene.k===scene.dest?.13:1))
+   const dt=Math.min(.1,(now-lastDraw)/1000)
+   scene.draw(quiet?dt*.13:dt,dt)
    // Let the original building stand on its own before the first launch.
    if(phase==='reveal'&&scene.tower&&scene.k===1){
     if(!revealAt)revealAt=now
@@ -416,6 +424,18 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 function suspend(){if(phase==='camera'||!overlay.hidden)closeCard();music.pause()}
-addEventListener('pagehide',suspend)
+// A back/forward-cache restoration keeps the old JS heap alive. Seal
+// the card before it is frozen, so even the restored canvas shows no finale.
+addEventListener('pagehide',()=>{
+ suspend();stop();hide();show('card')
+ unlocked=requested=false;pressed=showSky=null;scene.dragging=false
+ scene.k=scene.dest=scene.party=scene.v=revealAt=0
+ scene.manualIntro=false;scene.opening=scene.initialTime
+ scene.t=0;scene.spin=.22;scene.sparks.length=0
+ $('building').hidden=true;$('intro').hidden=false
+ toggle.setAttribute('aria-label','Scatter stardust on the tree')
+ guide.innerHTML='Tap for stardust <i></i> Drag to rotate'
+ updateAccess();fit();scene.draw(0)
+})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 requestAnimationFrame(frame)

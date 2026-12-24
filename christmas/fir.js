@@ -86,11 +86,11 @@ class Fir{
    p[o+4]=c;p[o+5]=rand()*turn
    p[o+6]=(rand()-.5)*2.58;p[o+7]=(rand()-.5)*1.92;p[o+8]=(rand()-.5)*1.3
    const j=i*5,radius=rand()**.58
-   this.flight[j]=.1+1.68*(1-y)+rand()*.35
-   this.flight[j+1]=(.11+radius*.54)*(.9+.16*noise())
-   this.flight[j+2]=(i%5)*turn/5+radius*4.2+noise()*.19
-   this.flight[j+3]=noise()*.11
-   this.flight[j+4]=1/(1.02+rand()*.43)
+   this.flight[j]=.67+3.24*(1-y)+rand()*.22
+   this.flight[j+1]=(.23+radius*.59)*(.9+.16*noise())
+   this.flight[j+2]=(i%3)*turn/3+radius*1.37+y*13+noise()*.25
+   this.flight[j+3]=noise()*.28
+   this.flight[j+4]=1/(.54+rand()*.29)
    if(i%87===0&&s.shade>.48){
     const nearDecoration=this.hanging.some(b=>Math.abs(y-b.y-.034)<.035&&Math.hypot(x-b.x,z-b.z)<.105)
     if(!nearDecoration)this.lights.push(i)
@@ -164,7 +164,8 @@ class Fir{
  hang(field,bauble,x,y,fade){
   const {g,ht,t,sp}=field
   const {size,phase,kind,depth}=bauble
-  const r=ht*size*(1+.105*depth)
+  const grow=Math.max(0,Math.min(1,(field.opening-4.32-1.24*bauble.y)*2.8))
+  const r=ht*size*(1+.105*depth)*(1-(1-grow)**3+.15*Math.sin(Math.PI*grow))
   const sway=.042*Math.sin(t*1.85+phase)+Math.max(-.13,Math.min(.13,field.v*.035))
   const drop=ht*.008+r*1.29
   g.save();g.translate(x,y);g.rotate(sway)
@@ -214,7 +215,7 @@ class Fir{
  }
  foliage(field,ca,sa,alpha){
   const {g,cx,ht,top,opening}=field
-  if(opening<1.13)return
+  if(opening<1.28)return
   g.save();g.globalCompositeOperation='source-over'
   for(const layer of this.layers)layer.length=0
   for(const b of this.shoots){
@@ -229,14 +230,14 @@ class Fir{
    this.layers[Math.max(0,Math.min(31,16+z*14|0))].push(b)
   }
   for(const layer of this.layers)for(const b of layer){
-   const reveal=Math.min(1,(opening-1.17-1.82*(1-b.y))*2.4)
+   const reveal=Math.min(1,(opening-1.19-3.24*(1-b.y))*3.05)
    if(reveal<=0)continue
    const z=b.depth,u=b.x*ca+b.z*sa
    const x=cx+ht*.358*u*(1+.094*z)
    const y=top+ht*(b.y+z*(.052+.045*(b.y-.5)))
    if(b.kind){
     const light=Math.min(1,Math.max(0,.14+6*z/Math.max(.15,b.y)))
-    const appear=Math.min(1,Math.max(0,(opening-1.62-1.68*(1-b.y))*3))
+    const appear=Math.min(1,Math.max(0,(opening-4.32-1.24*b.y)*3.4))
     if(light*appear>0)this.hang(field,b,x,y,alpha*appear*light)
     continue
    }
@@ -249,6 +250,7 @@ class Fir{
    const angle=Math.atan2(dy,dx)
    g.globalAlpha=alpha*reveal
    g.save();g.translate(x,y);g.rotate(angle)
+   if(reveal<1)g.scale(.24+.76*reveal,.45+.55*reveal)
    g.drawImage(sprite,-w*.09,-h/2,w,h);g.restore()
   }
   g.restore()
@@ -256,47 +258,15 @@ class Fir{
  draw(field,ca,sa,opacity){
   const {g,cx,top,t,ht,sp,p,opening}=field
   const clamp=x=>Math.min(1,Math.max(0,x))
-  const flare=clamp((opening-2.94)*3.2),shock=Math.exp(-(((opening-3.26)*4)**2))
   const project=(x,y,z)=>{
    const u=x*ca+z*sa,d=z*ca-x*sa
    return [cx+u*.358*ht*(1+.094*d),top+ht*(y+d*(.052+.045*(y-.5))),d]
   }
   g.save()
-  if(opening<3.25){
-   // Comets spiral round an ascending focus while the disk contracts.
-   const strength=clamp(opening*4)*clamp((3.25-opening)*1.9)
-   const ascend=clamp((opening-.6)/2.58),ease=ascend*ascend*(3-2*ascend)
-   const center=top+ht*(.595-.57*ease)
-   const w=ht*(.43-.417*ease)
-   field.glow(cx,center,w*.87,0,strength*.94)
-   field.glow(cx,center,w*.53,1,strength*.57)
-   for(let arm=0;arm<5;arm++){
-    const a=arm*1.256637-opening*3.9
-    const hue=arm%2?1:0
-    let x,y
-    for(let j=0;j<8;j++){
-     const perturb=(j-3.5)*.011
-     g.beginPath()
-     for(let k=0;k<=74;k++){
-      const q=k/74,angle=a+q*3.2+perturb
-      const r=w*(.115+.95*q+perturb)
-      x=cx+Math.cos(angle)*r
-      y=center+r*(.46*Math.sin(angle)+Math.cos(angle)*.23+perturb)+ht*.105*q*ease
-      if(!k)g.moveTo(x,y);else g.lineTo(x,y)
-      if(j===3&&k%4===0)field.glow(x,y,sp*(k===72?27:6),hue,strength)
-     }
-     g.globalAlpha=strength*(j===3?.77:.18)
-     g.lineWidth=(j===3?1.16:.5)*sp
-     g.strokeStyle=arm%2?'#fff0c8':'#ffe8a3'
-     g.stroke()
-    }
-    field.shine(x,y,sp*13,strength)
-    field.glow(x,y,sp*43,hue,strength)
-   }
-  }
+  this.garlands(field,project,opacity)
   for(const i of this.lights){
    const o=i*12,q=p[o+5],py=p[o+1]
-   const reveal=clamp((opening-1.51-1.68*(1-py))*3.8)
+   const reveal=clamp((opening-4.38-1.18*py)*5)
    if(!reveal)continue
    const [x,y,z]=project(p[o],py,p[o+2])
    const a=opacity*reveal*clamp(.26+z*3.35)
@@ -304,31 +274,40 @@ class Fir{
    const color=p[o+4]<.12?3:p[o+4]<.86?0:1
    const intensity=a*(.61+.39*pulse)
    const size=sp*(.73+.84*(q/6.28)**2)
-   field.glow(x,y,14*size,color,intensity)
-   if(i%4===0)field.glow(x,y,21*size,3,.59*intensity)
+   field.glow(x,y,11*size,color,intensity*.86)
+   if(i%4===0)field.glow(x,y,18*size,3,.49*intensity)
    g.globalAlpha=intensity;g.fillStyle='#ffe7ac'
    g.beginPath();g.arc(x,y,size,0,Math.PI*2);g.fill()
    field.glow(x,y,(4+13*pulse)*sp,color,a*(.2+.78*pulse))
    if(pulse>.65&&i%4===0)field.shine(x,y,(4+q*1.33)*sp,a*pulse)
   }
-  // The last converging particles ignite the star and send a wave down.
-  const y=top+ht*.024
-  const a=flare*opacity
-  if(a>0){
-   field.glow(cx,y,ht*(.28+shock*.24),0,a*(.66+.33*shock))
-   field.glow(cx,y,ht*.12,1,a)
-   const r=ht*(.062+.039*shock+.005*Math.cos(t*2))
-   g.save();g.translate(cx,y)
-   for(let i=0;i<8;i++){
-    const h=r*(i%2?.37:i%4?.84:1.15)
-    g.fillStyle=i%2?'#ffbc51':'#fff4c9';g.globalAlpha=a
-    g.beginPath();g.moveTo(-r*.18,0);g.quadraticCurveTo(-r*.055,-h*.2,0,-h)
-    g.quadraticCurveTo(r*.055,-h*.2,r*.18,0);g.fill()
-    g.rotate(Math.PI/4)
-   }
-   g.scale(1,.017);field.glow(0,0,ht*(.37+shock*.4),1,a)
-   g.restore()
-  }
+  field.star.draw(field,opacity)
   g.restore()
+ }
+ // Fine strands of golden beads drape between points on the rotating boughs.
+ garlands(field,project,opacity){
+  const {g,t,opening,sp}=field
+  if(opening<4.4)return
+  for(let row=0;row<5;row++){
+   const h=.178+row*.15
+   const count=4+row
+   const samples=count*(16+row*4)
+   const radius=.029+h*1.096
+   for(let i=0;i<samples;i++){
+    const u=i/samples,theta=6.283185*u+row*2.31
+    const v=(u*count)%1
+    const y=h+4*v*(1-v)*(.034+.008*row)+.017*Math.cos(theta+row*2)
+    const [x,py,z]=project(Math.cos(theta)*radius,y,Math.sin(theta)*radius)
+    if(z<0)continue
+    const light=opacity*Math.min(1,z*9)*Math.min(1,Math.max(0,(opening-4.32-y*1.2)*4))
+    if(light<.01)continue
+    const twinkle=(.5+.5*Math.cos(t*2.5-theta*4+row))**7
+    const size=(i%4===0?1.34:.87)*sp
+    g.globalAlpha=light*(.84+.16*twinkle)
+    g.fillStyle=i%4?'#ffb453':'#ffefb5'
+    g.beginPath();g.arc(x,py,size,0,6.284);g.fill()
+    if(i%4===0)field.glow(x,py,(7+9*twinkle)*sp,0,light*(.42+twinkle*.54))
+   }
+  }
  }
 }
