@@ -33,7 +33,7 @@ const models={},pick=$('building')
 let campus=new URLSearchParams(location.search).get('building')==='jct'?'jct':'hku',requested=false
 const campusLabel=()=>campus==='hku'?'HKU Main Building':'Jockey Club Tower'
 function loadBuilding(id){
- if(!models[id])models[id]=fetch(id+'.bin?v=campus10').then(r=>{
+ if(!models[id])models[id]=fetch(id+'.bin?v=campus11').then(r=>{
   if(!r.ok)throw Error('Model unavailable')
   return r.arrayBuffer()
  }).then(raw=>new Tower(raw,id)).catch(err=>{delete models[id];throw err})
