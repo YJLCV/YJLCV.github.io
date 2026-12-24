@@ -1,139 +1,154 @@
 'use strict'
-// HKU Jockey Club Tower, Department of Geography, Centennial Campus.
-// Relative dimensions from the 8/F and 11/F plans, not surveyed coordinates.
-// https://cc.hkuspace.hku.hk/exam/HKU.pdf#page=8
-// The paired corner stairs turn 180 degrees relative to one another.
-class Tower {
- constructor(field){
-  const pts=[],pi=Math.PI
-  let seed=2012
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const noise=()=>rand()+rand()-1
-  let turn=1,nx=0,nz=1
-  const dot=(x,y,z,w=1,j=.075)=>{
-   pts.push([turn*x+j*noise(),y+j*noise(),turn*z+j*noise(),
-     w*(.49+.82*rand()),turn*nx,turn*nz])
+// Model coordinates, triangle indices and sampled facade luminance come from
+// HKSAR Lands Department, CSDI Portal 3D-BIT00. See sources.html.
+class Tower{
+ constructor(raw,name){
+  const d=new DataView(raw),nv=d.getUint32(256,true),nf=d.getUint32(260,true)
+  this.n=d.getUint32(264,true)
+  const last=268+12*nv+6*nf+7*this.n
+  if(raw.byteLength!==last+(name==="hku"?nf*12+1048576:0)||this.n<31841)throw Error('Incomplete model')
+  this.name=name
+  this.main=name==='hku'
+  this.home=this.main?.09:.58
+  this.vertices=new Float32Array(raw,268,nv*3)
+  this.faces=new Uint16Array(raw,268+nv*12,nf*3)
+  this.projected=new Float32Array(nv*3)
+  const cloud=this.cloud=new Float32Array(5*this.n)
+  for(let i=0,o=268+12*nv+6*nf;i<this.n;i++,o+=7){
+   const j=i*5
+   cloud[j]=d.getInt16(o,true)/500
+   cloud[j+1]=d.getInt16(o+2,true)/500
+   cloud[j+2]=d.getInt16(o+4,true)/500
+   cloud[j+3]=d.getUint8(o+6)/160
+   cloud[j+4]=6.28*((i*.61803399)%1)
   }
-  const line=(a,b,w=1,rate=5,j=.075)=>{
-   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
-   const count=Math.ceil(Math.hypot(dx,dy,dz)*rate)
-   for(let i=0;i<count;i++){
-    const t=(i+rand()*.68)/count
-    dot(a[0]+dx*t,a[1]+dy*t,a[2]+dz*t,w,j)
-   }
+  this.depth=new Float32Array(584*400)
+  this.light=new Float32Array(584*400)
+  if(this.main){
+   this.tex=new Uint8Array(raw,last+12*nf)
+   this.uv=new Uint16Array(raw.slice(last,last+12*nf))
   }
-  function wash(x,y,z,dx,dy,n,power){
-   for(let i=0;i<n;i++)dot(x+rand()*dx,y+rand()*dy,z,power,.16)
+ }
+ bind(field){
+  for(let i=0;i<field.N;i++)for(let j=0;j<3;j++)field.p[12*i+9+j]=this.cloud[i*5+j]
+  field.tower=this;field.yaw=this.home
+ }
+ // Orthographic projection of the same mesh is used as a hidden-surface mask.
+ view(angle,field){
+  const C=this.C=Math.cos(angle),S=this.S=Math.sin(angle)
+  const tilt=this.tilt=this.main?.066:.18
+  const mid=this.mid=this.main?18.5:19.25
+  const a=this.projected,v=this.vertices,tri=this.faces,z=this.depth
+  let radius=0
+  for(let i=0;i<v.length;i+=3){
+   const dx=v[i]*C+v[i+2]*S,d=v[i+2]*C-v[i]*S
+   a[i]=292+dx*4.65;a[i+1]=200+(mid-v[i+1]+tilt*d)*4.65;a[i+2]=d
+   radius=Math.max(radius,Math.abs(dx))
   }
-  const front=(a,b,y,z,w,d)=>line([a,y,z],[b,y,z],w,d)
-  const post=(x,z,a,b,w,d)=>line([x,a,z],[x,b,z],w,d)
-  const rise=4.22,base=15.35,roof=base+rise*7
-  for(turn of [1,-1]){
-   nx=0;nz=1
-   // Two unequal banks of windows, with a recessed service slot.
-   for(let [left,right,count] of (turn===1?[[-36.2,-2.8,13],[8,43,14]]:[[-36.2,-8,11],[1.4,43,16]])){
-    const step=(right-left)/count
-    for(let f=0;f<7;f++){
-     const y=base+rise*f
-     front(left,right,y,10.67,1.13,5.7)
-     front(left,right,y+.46,10.31,.55,3.3)
-     front(left,right,y+1.54,10,.42,3.1)
-     for(let i=0;i<count;i++){
-      const x=left+step*i
-      post(x,10.12,y+.09,y+rise,.48,3)
-      line([x,y+.04,10.79],[x,y+1.19,9.86],.65,3.6)
-      const warm=rand()
-      if(warm>.55)wash(x+.17,y+1.68,9.87,step-.35,2.25,13+Math.floor(rand()*16),warm>.84?.76:.32)
-      if(warm>.87)front(x+.18,x+step-.25,y+3.93,9.94,1,4)
-      wash(x+.07,y+.51,9.97,step-.15,.91,4,.28)
-     }
-    }
-    post(left,10,base,roof,1.25,6);post(right,10,base,roof,1.25,6)
-    front(left,right,roof,10.36,1.42,6)
-   }
-   // The projecting central shaft has a gently bowed face.
-   const lo=turn===1?-2.8:-8,hi=turn===1?8:1.4
-   for(let j=0;j<=12;j++){
-    const t=j/12,x=lo+(hi-lo)*t,z=10+2.01*Math.sin(pi*t)
-    if(j===9||j===10)continue
-    post(x,z,base-.3,roof+2.2,[0,8,11,12].includes(j)?1.25:.31,4.7)
-    if(j<8)wash(x,base,z,.7,31,66,.38)
-   }
-   for(let y of [base-.2,roof+2.21])for(let j=0;j<80;j++){
-    const t=j/80
-    dot(lo+(hi-lo)*t,y,10+2.01*Math.sin(pi*t),1.1)
-   }
-   // Thin end fins, with the end of the glazing set back behind them.
-   nx=-1;nz=0
-   for(let j=0;j<=8;j++){
-    const z=-10+1.49*j
-    post(-43.27,z,base,roof+.4,j===0?1.33:.96,5)
-    post(-42.57,z,base,roof,.46,3.6)
-    line([-43.27,roof,z],[-42.15,roof,z],.98,5)
-   }
-   for(let f=0;f<=7;f++)line([-42.3,base+f*rise,-10],[-42.3,base+f*rise,2.1],.66,3.4)
-   // Four curved outer landings and the switchback flights inside.
-   const corner=(angle,y,r)=>[-36.14-r*Math.cos(angle),y,2.07+r*Math.sin(angle)]
-   for(let floor=0;floor<4;floor++){
-    const y=base+floor*rise*2.15
-    for(let j=0;j<95;j++){
-     const a=pi*.5*j/94
-     nx=-Math.cos(a);nz=Math.sin(a)
-     dot(...corner(a,y,7.03),1.28)
-     dot(...corner(a,y+1.43,7.03),1.06)
-     dot(...corner(a,y+rand()*1.38,7.01),.49)
-     if(j%3===0)dot(...corner(a,y+2.21,6.99),.68)
-    }
-    nx=-.68;nz=.73
-    if(floor<3){
-     for(let i=0;i<2;i++){
-      const Y=y+1.13+i*rise*1.075
-      const a=i?-41.63:-36.48,b=i?-36.48:-41.63
-      const z=i?4.07:5.72
-      line([a,Y,z],[b,Y+rise*1.075,z],.86,6)
-      line([a,Y+1,z],[b,Y+rise*1.075+1,z],.49,3)
-     }
+  this.unit=Math.min(field.w*.455/radius,field.ht/(this.main?55:61))*(1-.09*field.party)
+  this.y=field.cy+field.ht*(.016+field.party*.215)
+  z.fill(-100);this.light.fill(0)
+  const tex=this.tex,uv=this.uv,L=this.light
+  for(let i=0;i<tri.length;i+=3){
+   const A=3*tri[i],B=3*tri[i+1],D=3*tri[i+2]
+   const x=a[A],y=a[A+1],d=a[A+2],x1=a[B],y1=a[B+1],x2=a[D],y2=a[D+1]
+   const ux=x1-x,uy=y1-y,vx=x2-x,vy=y2-y,det=ux*vy-vx*uy
+   if(Math.abs(det)<.001)continue
+   const l=Math.ceil(Math.min(x,x1,x2)),r=Math.floor(Math.max(x,x1,x2))
+   const u=Math.ceil(Math.min(y,y1,y2)),bottom=Math.floor(Math.max(y,y1,y2))
+   const su=vy/det,sv=-uy/det,du=a[B+2]-d,dv=a[D+2]-d
+   const q0=i*2,tx=uv?uv[q0]:0,ty=uv?uv[q0+1]:0
+   const p1=uv?uv[q0+2]-tx:0,p2=uv?uv[q0+4]-tx:0,p3=uv?uv[q0+3]-ty:0,p4=uv?uv[q0+5]-ty:0
+   const vertical=Math.abs(v[A+1]-v[B+1])+Math.abs(v[A+1]-v[D+1])>.01
+   for(let j=u;j<=bottom;j++){
+    let m=((l-x)*vy-(j-y)*vx)/det,n=((j-y)*ux-(l-x)*uy)/det
+    for(let k=l,q=j*584+l;k<=r;k++,q++,m+=su,n+=sv){
+     if(m<-.00001||n<-.00001||m+n>1.00001)continue
+     const depth=d+du*m+dv*n
+     if(depth<=z[q])continue
+     z[q]=depth
+     if(tex){
+      const sample=tex[Math.round(tx+m*p1+n*p2)+1024*Math.round(ty+m*p3+n*p4)]/255
+      const up=v[A+1]+m*(v[B+1]-v[A+1])+n*(v[D+1]-v[A+1])
+      const face=Math.abs(du*vy-dv*uy)/Math.abs(det)
+      L[q]=(.009+sample*sample*1.15)*(vertical?1:.19)*(up>15.71?.49:1)*(face>1?.6:1)
+     }else if(vertical){
+      // Decorative illumination only; 11-SW-7C has no facade image here.
+      const X=v[A]+m*(v[B]-v[A])+n*(v[D]-v[A])
+      const Y=v[A+1]+m*(v[B+1]-v[A+1])+n*(v[D+1]-v[A+1])
+      const Z=v[A+2]+m*(v[B+2]-v[A+2])+n*(v[D+2]-v[A+2])
+      const xx=Z>0?X:-X,zz=Z>0?Z:-Z
+      const floor=Y/4.81,fy=floor%1,col=(xx+52)/2.75,fx=col%1
+      let val=.14
+      if(Math.abs(X)>45)val=.14+((Z+15)%1.45<.3?.8:0)
+      else if(xx<-39.9&&zz>1)val=(floor%2<.27?.88:.08)
+      else if(xx>-4&&xx<7.7)val=xx>2.45&&xx<5.65?.07:.42
+      else if(fy<.075)val=1
+      else if(fy<.32)val=.33
+      else if(fx<.08)val=.61
+      else val=Math.sin(Math.floor(col)*14.94+Math.floor(floor)*8.55)>.28?.62:.075
+      L[q]=val
+     }else L[q]=.055
     }
    }
-   // Recessed colonnade at the terrace, slender strips in the podium facade.
-   nx=0;nz=1
-   for(let j=-5;j<=5;j++)post(j*7.42,8.7,11.54,base,.92,6)
-   front(-43,43,11.53,11.37,1.12,5)
-   front(-43,43,4.1,11.39,1,4.6)
-   for(let j=0;j<19;j++){
-    const x=-42.65+j*4.5
-    post(x,11.36,4.15,11.44,.54,4)
-    post(x+.82,11.46,4.15,11.44,.88,4.4)
-    wash(x+.9,4.2,11.21,3.45,7.06,35,.38)
-    post(x,8.38,0,4.06,.9,5)
-    wash(x+.12,.12,8.22,3.79,3.8,23,.49*rand()+.2)
-   }
-   front(-41,41,.12,8.42,.93,6)
-   nx=-1;nz=0
-   for(let j=0;j<=5;j++)post(-43,-11.3+j*4.5,4.13,11.53,.85,5)
-   for(let y of [4.11,11.51])line([-43,y,-11.3],[-43,y,11.3],1.02,5)
-   nx=0;nz=1
-   // Roof parapet and small mechanical enclosures.
-   front(-33,36,roof+1.72,7.72,.91,5)
-   for(let x of [-30,-14,15,22]){
-    const h=roof+2.4+rand()*1.28
-    front(x,x+4.5,h,4,.96,6)
-    for(let a of [x,x+4.5]){
-     post(a,4,roof+1.8,h,.74,5)
-     line([a,h,4],[a,h,0],.65,5)
-    }
-   }
-   for(let j=0;j<3;j++)post(-28+j*1.1,4.7,roof+2.7,roof+5.2,.94,5)
   }
-  // Distribute all samples onto the same luminous particles as the tree.
-  this.ink=new Float32Array(field.N*3)
-  const p=field.p
-  for(let i=0;i<field.N;i++){
-   const k=Math.floor((i+rand())*pts.length/field.N),a=pts[k]
-   const idx=(i*7919)%field.N
-   for(let j=0;j<3;j++){
-    p[idx*12+9+j]=a[j];this.ink[idx*3+j]=a[j+3]
+ }
+ dial(field,k){
+  if(!this.main||this.C<.3)return
+  const {C,S,unit,tilt}=this
+  const g=field.g,x=-1.49,z=29.78
+  g.save();g.translate(field.cx+unit*(x*C+z*S),this.y+unit*(this.mid-25.25+(z*C-x*S)*tilt))
+  g.transform(C,-S*tilt,0,1,0,0)
+  const r=unit*1.38
+  g.globalAlpha=Math.min(1,k);g.globalCompositeOperation='source-over'
+  g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fillStyle='#1b1910';g.fill()
+  g.strokeStyle='#ffe9ac';g.lineWidth=Math.max(.74,r*.11);g.stroke()
+  for(let i=0;i<12;i++){
+   g.rotate(Math.PI/6)
+   g.fillStyle='#fff0c6';g.fillRect(-r*.048,-.84*r,r*.096,.15*r)
+  }
+  g.beginPath();g.moveTo(-r*.42,-r*.26);g.lineTo(0,0);g.lineTo(r*.51,-r*.42);g.stroke()
+  g.restore()
+ }
+ illuminate(field,k,sun){
+  const {cloud:p,C,S,tilt,mid,unit,depth}=this
+  const {lw,lh,scale,bitmap,t,cy,cx}=field,buf=bitmap.data
+  const px=unit*scale,dx=lw/2,dy=lh/2+(this.y-cy)*scale
+  // Render the registered light map as fine gold grains beneath the moving stars.
+  const step=4.65/px,span=this.light,shade=(this.main?265:126)*k
+  for(let iy=Math.max(0,Math.ceil(dy-39*px));iy<Math.min(lh,dy+36*px);iy++){
+   const row=200+(iy-dy)*step,ry=Math.floor(row),fy=row-ry
+   for(let ix=Math.max(0,Math.ceil(dx-61*px));ix<Math.min(lw,dx+61*px);ix++){
+    const col=292+(ix-dx)*step,rx=Math.floor(col),fx=col-rx
+    const at=ry*584+rx
+    const power=(span[at]*(1-fx)+span[at+1]*fx)*(1-fy)+(span[at+584]*(1-fx)+span[at+585]*fx)*fy
+    if(!power)continue
+    const seed=Math.imul((ix*134775813)^(iy*16807),1597334677)>>>0
+    const glow=shade*power*(.36+1.16*(seed/4294967296))
+    const idx=(iy*lw+ix)*4
+    buf[idx]=glow;buf[idx+1]=glow*.725;buf[idx+2]=glow*.381;buf[idx+3]=255
    }
+  }
+  const gain=(this.main?80:83)*Math.min(2.65,(px/6)**1.36)*k
+  for(let i=0;i<p.length;i+=5){
+   const d=p[i+2]*C-p[i]*S,u=p[i]*C+p[i+2]*S,v=mid-p[i+1]+d*tilt
+   const m=Math.round(292+u*4.65)+Math.round(200+v*4.65)*584
+   if(depth[m]>d+.58)continue
+   const x0=dx+u*px,y0=dy+v*px
+   if(x0<0||y0<0||x0>=lw-1||y0>=lh-1)continue
+   const x=x0|0,y=y0|0,fx=x0-x,fy=y0-y
+   const phi=p[i+4],tw=Math.sin(phi+t*(.76+phi*.18))**8
+   const intensity=p[i+3]*(.76+tw*.66)*(.85+.005*d)
+   const val=gain*intensity*(this.main&&p[i+1]>15?.17:.84),green=.62+phi*.041,blue=.245+phi*.052
+   let l=(x+y*lw)*4,e=(1-fx)*(1-fy)*val
+   buf[l]+=e;buf[l+1]+=green*e;buf[l+2]+=blue*e;buf[l+3]=255
+   e=fx*(1-fy)*val;l+=4
+   buf[l]+=e;buf[l+1]+=green*e;buf[l+2]+=blue*e;buf[l+3]=255
+   l+=(lw-1)*4;e=(1-fx)*fy*val
+   buf[l]+=e;buf[l+1]+=green*e;buf[l+2]+=blue*e;buf[l+3]=255
+   l+=4;e=fx*fy*val
+   buf[l]+=e;buf[l+1]+=green*e;buf[l+2]+=blue*e;buf[l+3]=255
+   if(i%255===0&&intensity>.19)sun.push(cx+u*unit,this.y+v*unit,tw,intensity*k*(this.main&&p[i+1]>15?.088:.39),phi/6.29)
   }
  }
 }

@@ -80,3 +80,10 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
  #info{padding:18px 22px 6px}#info h2{font-size:30px}#moves{font-size:17px}#privacy{margin:5px 0}
 }
 @media(prefers-reduced-motion:reduce){.celebrating header,.celebrating #finale{animation:none}}
+
+#credits{position:absolute;bottom:max(7px,env(safe-area-inset-bottom));left:5px;padding:9px 12px;color:#d7c196a6;font:17px Arial;text-decoration:none}
+#building{pointer-events:auto;font:italic clamp(18px,2.75vh,28px) Christmas,Georgia,serif;color:#f4d299;margin:-12px 0;padding:7px 13px}
+#building:after{content:'  ⇄';font:14px Arial;color:#e0ba80}
+#building:not([hidden])~#guide{font-size:13px}
+.camera #credits{display:none}
+@media(max-height:570px){#building{font-size:16px;margin:-7px 0;padding:4px 10px}}

@@ -116,7 +116,7 @@ class Field{
  draw(dt){
   this.t+=dt
   const {t,g,cx,cy,ht,sp,rad,p,lw,lh,scale}=this
-  if(this.dest&&!this.tower)this.tower=new Tower(this)
+  if(!this.tower)this.dest=0
   this.k+=Math.sign(this.dest-this.k)*Math.min(Math.abs(this.k-this.dest),dt*.59)
   let k=this.k*this.k*(3-2*this.k),explode=Math.sin(k*Math.PI),scatter=explode*explode
   this.v*=Math.exp(-4*dt)
@@ -127,12 +127,11 @@ class Field{
   this.atmosphere(t,k)
   const ca=Math.cos(this.spin),sa=Math.sin(this.spin)
   if(!this.dragging)this.yaw+=this.v*dt*.7
-  const theta=this.yaw+Math.sin(t*.265)*.14,C=Math.cos(theta),S=Math.sin(theta)
-  const unit=Math.min(this.w/100,ht/72)*(1-.085*this.party)
-  const towerY=cy+ht*(.022+this.party*.211)
-  const ink=this.tower?.ink
+  const theta=this.yaw+Math.sin(t*.265)*(this.tower?.main?.072:.15),C=Math.cos(theta),S=Math.sin(theta)
+  if(k>0)this.tower.view(theta,this)
+  const unit=this.tower?.unit,towerY=this.tower?.y
   if(k>.25){
-   const ground=towerY+unit*32
+   const ground=towerY+unit*(this.tower.main?22.4:23.1)
    g.save();g.translate(cx,ground);g.scale(1,.09)
    this.glow(0,0,unit*66,0,k*.48);this.glow(0,0,unit*30,1,k*.23);g.restore()
    g.fillStyle='#ffcf82'
@@ -146,7 +145,7 @@ class Field{
   const soil=ht*.358, pixels=this.bitmap.data
   pixels.fill(0)
   const sun=[],aa=Math.cos(t*1.9),bb=Math.sin(t*1.9)
-  for(let i=0;i<this.N;i++){
+  if(k<1)for(let i=0;i<this.N;i++){
    let o=i*12,px=p[o],py=p[o+1],pz=p[o+2]
    let z=pz*ca-px*sa,u=px*ca+pz*sa
    let X=u*soil,Y=(py-.5)*ht+z*ht*.054
@@ -157,14 +156,10 @@ class Field{
    if(i%6===1){gr=.87;bl=.78;rr=.68}
    if(k>0){
     const z2=p[o+11]*C-p[o+9]*S
-    const focal=1/(1-z2/228)
-    const x2=(p[o+9]*C+p[o+11]*S)*unit*focal
-    const y2=(24-p[o+10]+z2*.185)*unit*focal+towerY-cy
+    const x2=(p[o+9]*C+p[o+11]*S)*unit
+    const y2=(this.tower.mid-p[o+10]+z2*this.tower.tilt)*unit+towerY-cy
     X+=(x2-X)*k;Y+=(y2-Y)*k
-    const face=ink[i*3+2]*C-ink[i*3+1]*S
-    const direct=Math.max(0,face)
-    const light=ink[i*3]*(.048+.94*Math.sqrt(direct))*(.66+tw*.92)*(.94+z2*.009)
-    a+=(light-a)*k
+    a+=((.27+.24*tw)*(1-k)-a)*k
     rr+=(1.12-rr)*k;gr+=(.58+c*.34-gr)*k;bl+=(.21+c*c*.51-bl)*k
     if(scatter>0){
      X+=scatter*ht*(p[o+6]*aa-p[o+8]*bb)
@@ -185,6 +180,7 @@ class Field{
    pixels[l]+=rr*e;pixels[l+1]+=gr*e;pixels[l+2]+=bl*e;pixels[l+3]=255
    if(i%56===1&&a>.095)sun.push(cx+X,cy+Y,tw,a,c)
   }
+  if(k>.52)this.tower.illuminate(this,Math.min(1,(k-.52)*2.15),sun)
   this.l.putImageData(this.bitmap,0,0)
   this.b.clearRect(0,0,this.halo.width,this.halo.height)
   this.b.drawImage(this.layer,0,0,this.halo.width,this.halo.height)
@@ -206,6 +202,7 @@ class Field{
    g.save();g.translate(cx,this.top);g.scale(1,.028);this.glow(0,0,.34*ht,1,f*.84);g.restore()
   }
 
+  if(k>.85)this.tower.dial(this,(k-.85)/.15)
   for(let i=this.sparks.length-1;i>=0;i--){
    let s=this.sparks[i],j=s.age+=dt
    if(j>s.life){this.sparks.splice(i,1);continue}

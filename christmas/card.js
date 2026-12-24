@@ -29,13 +29,49 @@ function play(){if(!silent&&music.paused)music.play().catch(syncMusic)}
 music.onpause=music.onplay=syncMusic
 music.volume=.56
 $('sound').onclick=()=>{silent=!music.paused;if(silent)music.pause();else play()}
+const models={},pick=$('building')
+let campus=new URLSearchParams(location.search).get('building')==='jct'?'jct':'hku',requested=false
+const campusLabel=()=>campus==='hku'?'HKU Main Building':'Jockey Club Tower'
+function loadBuilding(id){
+ if(!models[id])models[id]=fetch(id+'.bin?v=campus10').then(r=>{
+  if(!r.ok)throw Error('Model unavailable')
+  return r.arrayBuffer()
+ }).then(raw=>new Tower(raw,id)).catch(err=>{delete models[id];throw err})
+ return models[id]
+}
+function bindCampus(m){
+ if(m.name!==campus)return
+ m.bind(scene);pick.textContent=campusLabel();pick.setAttribute('aria-label',campusLabel()+'. Switch buildings')
+ if(phase==='party'){scene.dest=1;return}
+ if(requested&&phase==='card')transform(1)
+}
+function prepare(){
+ loadBuilding(campus).then(bindCampus).catch(()=>{
+  if(requested){requested=false;guide.textContent='Tap to reload the building'}
+ })
+}
+prepare()
+pick.onclick=async()=>{
+ if(pick.disabled)return
+ pick.disabled=true
+ const next=campus==='hku'?'jct':'hku'
+ pick.textContent='Gathering stars…'
+ try{
+  const m=await loadBuilding(next)
+  if(!scene.dest||phase!=='card')return
+  campus=next;scene.k=.51;bindCampus(m)
+ }catch{pick.textContent=campusLabel()}finally{pick.disabled=false}
+}
 function transform(to){
  if(phase!=='card')return
+ requested=!!to
+ if(to&&!scene.tower){guide.textContent='Gathering stars…';prepare();return}
  scene.dest=to;scene.v=0
- if(to)scene.yaw=.76
+ pick.hidden=!to;pick.textContent=campusLabel()
+ if(to)scene.yaw=scene.tower.home
  scene.spark(scene.cx,scene.cy,.89,120)
- toggle.setAttribute('aria-label',to?'Return to the tree':'Reveal the Jockey Club Tower')
- guide.innerHTML=to?'Tap the tower <i></i> Drag to rotate':'Tap the tree <i></i> Drag to rotate'
+ toggle.setAttribute('aria-label',to?'Return to the tree':'Reveal the campus')
+ guide.innerHTML=to?'Tap to return <i></i> Drag to rotate':'Tap the tree <i></i> Drag to rotate'
 }
 toggle.addEventListener('pointerdown',e=>{
  if(!e.isPrimary)return
@@ -293,7 +329,8 @@ function heartPoint(t){
 }
 function celebrate(now){
  stop();hide();show('party');started=now
- scene.dest=1;scene.yaw=.76;scene.v=0;scene.dragging=false
+ if(!scene.tower)prepare()
+ scene.dest=1;scene.yaw=scene.tower?.home??0;scene.v=0;scene.dragging=false
  $('replay').focus({preventScroll:true})
  showSky=new FireworkShow()
  showSky.layout()
