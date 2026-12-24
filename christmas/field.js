@@ -16,29 +16,9 @@ class Field{
    for(let [k,v] of [[0,1],[.042,.98],[.1,.51],[.23,.18],[.49,.053],[.77,.013],[1,0]])a.addColorStop(k,'rgba('+rgb+','+v+')')
    g.fillStyle=a;g.fillRect(0,0,104,104);return c
   })
-  const N=31841
-  this.N=N;this.p=new Float32Array(N*12)
-  for(let i=0;i<N;i++){
-   const ind=i*12,branch=i%420,loop=i%8===2
-   let h=.042+.947*Math.pow((branch+.4)/420,.68),a=branch*2.399964
-   let u=.1+.9*Math.sqrt(rand()),d=Math.pow(h,.84),v=rand()
-   let r=(.88+.135*Math.sin(34*branch)+.04*Math.cos(23*branch))*u*d
-   let z=(rand()+rand()+rand()-1.5)
-   let y=h+.056*d*(z*.67+(u-.49)*1.54+.45*Math.sin(94*branch))-.045*d
-   a+=u*.77+z*.16+(.8-u*.61)*(rand()-.5)
-   let amp=.22+rand()**3*.83
-   if(i%5===0){r*=.42+.82*rand();a=rand()*6.28;y+=.064*z; amp*=.62}
-   if(loop){
-    let q=rand()
-    a=q*26.4+1.36
-    r=(1.095+.014*z+.011*Math.sin(q*90))*Math.pow(q,.87)
-    y=q+z*.012; amp=.62+rand()*.9
-   }
-   const p=this.p
-   p[ind]=r*Math.cos(a);p[ind+1]=y;p[ind+2]=r*Math.sin(a)
-   p[ind+3]=amp;p[ind+4]=v;p[ind+5]=rand()*6.28
-   p[ind+6]=(rand()-.5)*2.58;p[ind+7]=(rand()-.5)*1.92;p[ind+8]=(rand()-.5)*1.3
-  }
+  this.N=74880
+  this.p=new Float32Array(this.N*12)
+  this.fir=new Fir(this,rand)
  }
  resize(w,h,dpr,upper,lower){
   this.w=w;this.h=h
@@ -148,12 +128,14 @@ class Field{
   if(k<1)for(let i=0;i<this.N;i++){
    let o=i*12,px=p[o],py=p[o+1],pz=p[o+2]
    let z=pz*ca-px*sa,u=px*ca+pz*sa
-   let X=u*soil,Y=(py-.5)*ht+z*ht*.054
+   let X=u*soil*(1+.094*z),Y=ht*((py-.5)+z*(.052+.045*(py-.5)))
    let c=p[o+4],q=p[o+5]
    let tw=Math.sin(q+t*(.82+1.14*c));tw=tw*tw;tw*=tw;tw*=tw
-   let a=p[o+3]*(.52+.61*tw)*(.93+.68*z)
-   let gr=.51+.43*c,bl=.24+.57*c*c,rr=1.06
-   if(i%6===1){gr=.87;bl=.78;rr=.68}
+   const facing=Math.min(1,Math.max(0,.36+1.07*z/(py+.043)))
+   let a=p[o+3]*(.59+.75*tw)*(.22+.87*facing)
+   let gr=.71+.24*c,bl=.23+.34*c*c,rr=1.09
+   if(c<.53){rr=.17+.32*c;gr=.66+.4*c;bl=.41+.51*c}
+   else if(c>.94){rr=.97;gr=.98;bl=.84}
    if(k>0){
     const z2=p[o+11]*C-p[o+9]*S
     const x2=(p[o+9]*C+p[o+11]*S)*unit
@@ -169,7 +151,7 @@ class Field{
    let xx=X*scale+lw/2,yy=Y*scale+lh/2
    if(xx<0||xx>=lw-1||yy<0||yy>=lh-1)continue
    let x=xx|0,y=yy|0,fx=xx-x,fy=yy-y,l=(x+y*lw)*4
-   let gain=a*267*Math.min(1.75,sp*scale*.82)
+   let gain=a*232*Math.min(2.8,(sp*scale)**1.55*.71)
    let e=(1-fx)*(1-fy)*gain
    pixels[l]+=rr*e;pixels[l+1]+=gr*e;pixels[l+2]+=bl*e;pixels[l+3]=255
    e=fx*(1-fy)*gain;l+=4
@@ -178,7 +160,7 @@ class Field{
    pixels[l]+=rr*e;pixels[l+1]+=gr*e;pixels[l+2]+=bl*e;pixels[l+3]=255
    l+=4;e=fx*fy*gain
    pixels[l]+=rr*e;pixels[l+1]+=gr*e;pixels[l+2]+=bl*e;pixels[l+3]=255
-   if(i%56===1&&a>.095)sun.push(cx+X,cy+Y,tw,a,c)
+   if(i%109===1&&a>.095)sun.push(cx+X,cy+Y,tw,a,c)
   }
   if(k>.52)this.tower.illuminate(this,Math.min(1,(k-.52)*2.15),sun)
   this.l.putImageData(this.bitmap,0,0)
@@ -194,12 +176,7 @@ class Field{
     this.glow(x,y,(4+tw*11+c*8)*sp,c<.75?0:1,power)
     if(tw>.55)this.shine(x,y,(3+6*c)*sp,power*tw)
    }
-   if(k<.99)this.thread(t,ca,sa,(1-k)**3)
-   const f=Math.max(0,1-3*k)
-   this.glow(cx,this.top,.26*ht,0,.57*f)
-   this.glow(cx,this.top,ht*.093,1,f)
-   this.shine(cx,this.top,(.071+.006*Math.cos(t*2))*ht,f)
-   g.save();g.translate(cx,this.top);g.scale(1,.028);this.glow(0,0,.34*ht,1,f*.84);g.restore()
+   if(k<.65)this.fir.draw(this,ca,sa,Math.max(0,1-k/.65)**2)
   }
 
   if(k>.85)this.tower.dial(this,(k-.85)/.15)
@@ -208,22 +185,6 @@ class Field{
    if(j>s.life){this.sparks.splice(i,1);continue}
    let p=1-Math.exp(-3*j),x=s.x+s.u*p,y=s.y+s.v*p+j*j*ht*.054
    this.glow(x,y,(4+i%10)*sp,i%2,1-j/s.life)
-  }
- }
- thread(t,ca,sa,opacity){
-  const {g,ht,cx,top}=this
-  g.lineWidth=.65*this.sp;g.strokeStyle='#ffe1a0'
-  for(let j=0;j<4;j++){
-   g.beginPath()
-   for(let i=0;i<385;i++){
-    let q=i/384,a=q*26.4+1.36+this.spin+j*.013
-    let radius=Math.pow(q,.87)*(.391+.003*j)
-    let x=cx+Math.cos(a)*ht*radius
-    let y=top+ht*(q+.152*radius*Math.sin(a)+j*.0015)
-    if(i===0)g.moveTo(x,y);else g.lineTo(x,y)
-    if(!j&&i%5===0)this.glow(x,y,ht*.015,0,opacity*(.6+.4*Math.cos(t*2+i)))
-   }
-   g.globalAlpha=opacity*(j?.15:.64);g.stroke()
   }
  }
 }

@@ -228,12 +228,18 @@ function readHand(now){
  }
  return hand
 }
-// Only the gap between the two tips matters. The palm supplies the scale,
-// not a pose requirement. A close match needs just one frame.
+// Measure the tip gap in palm lengths. A close match needs just one
+// frame. Exclude a fully closed fist or a thumb tucked under a raised index.
 function pinchGap(hand,aspect){
  const dist=(i,j)=>Math.hypot((hand[i].x-hand[j].x)*aspect,hand[i].y-hand[j].y)
  const palm=Math.max(dist(0,9),dist(5,17),dist(0,5)*.87)
- return palm<.028?Infinity:dist(4,8)/palm
+ if(palm<.028)return Infinity
+ const gap=dist(4,8)/palm
+ const thumb=dist(0,4)/palm,index=dist(0,8)/palm
+ const tucked=index<.82&&thumb<1.02
+ const pointing=thumb<1.1&&index-thumb>.55&&gap>.68
+ if(tucked||pointing)return null
+ return gap
 }
 function consume(hand,now){
  if(!hand&&seenAt&&now-seenAt<155)return
@@ -246,6 +252,12 @@ function consume(hand,now){
   return
  }
  const gap=pinchGap(hand,video.videoWidth/video.videoHeight)
+ if(gap===null){
+  previousGap=nearAt=0;seenAt=now
+  set($('hint'),'Lift your thumb and index finger.')
+  set($('meterText'),'Make a little finger heart.')
+  return
+ }
  // Accept fingertips that are still apart as soon as they move inward.
  // For a wider, stationary pinch, confirm with just one more detection.
  const moving=seenAt&&now-seenAt<260&&Number.isFinite(previousGap)&&previousGap-gap>.1
@@ -255,8 +267,8 @@ function consume(hand,now){
  }
  nearAt=gap<=1.02?now:0
  previousGap=gap;seenAt=now
- set($('hint'),Number.isFinite(gap)?'Bring the two dots together.':'Move a little closer.')
- set($('meterText'),'A gentle pinch is enough.')
+ set($('hint'),Number.isFinite(gap)?'Cross the two glowing dots.':'Move a little closer.')
+ set($('meterText'),'Make a little finger heart.')
 }
 function camera(now){
  if(!skyAt||now-skyAt>110){scene.atmosphere(scene.t+(now-started)/1000,0);skyAt=now}

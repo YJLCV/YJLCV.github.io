@@ -6,7 +6,7 @@ class Tower{
   const d=new DataView(raw),nv=d.getUint32(256,true),nf=d.getUint32(260,true)
   this.n=d.getUint32(264,true)
   const last=268+12*nv+6*nf+7*this.n
-  if(raw.byteLength!==last+nf*12+1048576||this.n<31841)throw Error('Incomplete model')
+  if(raw.byteLength!==last+nf*12+1048576||this.n<74880)throw Error('Incomplete model')
   this.home=.09
   this.vertices=new Float32Array(raw,268,nv*3)
   this.faces=new Uint16Array(raw,268+nv*12,nf*3)

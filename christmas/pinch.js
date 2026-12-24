@@ -2,11 +2,11 @@
 // Coordinates are relative to the 164 × 188 hand drawing. The two joint
 // curves keep the palm still as the tips swing towards each other.
 function pinchDemo(ctx,cx,cy,height,time,dashed){
- const t=reduce?.12:(time/2280)%1
+ const t=reduce?.58:(time/2280)%1
  const ease=v=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,v)))
  const pinch=ease((t-.17)/.32)-ease((t-.7)/.25)
- const tx=26+39*pinch,ty=68-16*pinch
- const ix=105-26*pinch,iy=29+6*pinch
+ const tx=26+64*pinch,ty=68-26*pinch
+ const ix=105-48*pinch,iy=29+10*pinch
  ctx.save()
  ctx.translate(cx,cy);ctx.scale(height/188,height/188);ctx.translate(-82,-94)
  ctx.lineJoin='round';ctx.lineCap='round'
@@ -15,19 +15,36 @@ function pinchDemo(ctx,cx,cy,height,time,dashed){
  const palm=new Path2D()
  palm.moveTo(57,172)
  palm.bezierCurveTo(57,151,38,151,32,119)
- // Thumb
- palm.bezierCurveTo(29,103,tx-10,ty+19,tx-11,ty+4)
- palm.bezierCurveTo(tx-13,ty-11,tx+5,ty-14,tx+10,ty-2)
- palm.bezierCurveTo(tx+13,ty+11,54+13*pinch,103,62+12*pinch,96)
- // Index
- palm.bezierCurveTo(72+10*pinch,87,ix-16+27*pinch,iy+27,ix-10+12*pinch,iy+7)
- palm.bezierCurveTo(ix-15,iy-8,ix+3,iy-16,ix+10,iy-5)
- palm.bezierCurveTo(ix+20,iy+10,114,51,113,79)
- palm.bezierCurveTo(124,74,132,80,131,93)
- palm.bezierCurveTo(144,91,151,99,147,114)
- palm.bezierCurveTo(143,145,121,147,121,172)
+ // The thumb swings behind the index. Stencil the front finger so that
+ // its contour stays clear where the two silhouettes cross.
+ palm.bezierCurveTo(29+5*pinch,103,tx-10-19*pinch,ty+19,tx-11+5*pinch,ty+4-12*pinch)
+ palm.bezierCurveTo(tx-13+14*pinch,ty-11,tx+5,ty-14,tx+10,ty-2)
+ palm.bezierCurveTo(tx+13,ty+11,54+13*pinch,103,62+15*pinch,96)
+ const front=new Path2D()
+ front.moveTo(62+15*pinch,96)
+ const drawFront=front=>{
+  front.bezierCurveTo(72+16*pinch,87-15*pinch,ix-16+28*pinch,iy+27,ix-10+13*pinch,iy+9)
+  front.bezierCurveTo(ix-15,iy-5,ix+1,iy-16,ix+10,iy-7)
+  front.bezierCurveTo(ix+20,iy+8,114,51,113,79)
+  front.bezierCurveTo(124,74,132,80,131,93)
+  front.bezierCurveTo(144,91,151,99,147,114)
+  front.bezierCurveTo(143,145,121,147,121,172)
+ }
+ drawFront(front)
  ctx.fillStyle=dashed?'rgba(24,34,34,.47)':'rgba(240,180,91,.07)'
- ctx.fill(palm);ctx.stroke(palm)
+ const mask=new Path2D(front)
+ mask.lineTo(86,172);mask.lineTo(67,112);mask.closePath();mask.rect(-30,-30,220,260)
+ ctx.save();ctx.clip(mask,'evenodd');ctx.stroke(palm);ctx.restore()
+ if(pinch>.79)ctx.setLineDash([])
+ ctx.stroke(front)
+ if(dashed)ctx.setLineDash([4.2,4.6])
+ const fill=new Path2D(palm)
+ drawFront(fill);fill.closePath()
+ ctx.fill(fill)
+ if(pinch>.8){
+  ctx.save();ctx.setLineDash([]);ctx.strokeStyle='#ffdf9a';ctx.lineWidth=2.35
+  ctx.beginPath();ctx.moveTo(84,34);ctx.lineTo(73,45);ctx.stroke();ctx.restore()
+ }
  const folds=new Path2D('M113 79 C111 66 95 65 92 78 L84 102 C80 116 99 121 104 107 L113 79 M131 93 L123 116 C118 129 100 122 104 107 M146 117 L140 126 C135 138 117 129 123 116 M59 104 Q70 109 73 123 M45 125 Q47 133 53 137')
  ctx.stroke(folds)
  ctx.setLineDash([])
@@ -40,16 +57,10 @@ function pinchDemo(ctx,cx,cy,height,time,dashed){
  tipLamp(ctx,ix,iy,'#90f2e2',1)
  if(pinch>.78){
   const glow=(pinch-.78)/.22
-  const r=12+33*Math.min(1,Math.max(0,(t-.45)*3.2))
   ctx.globalAlpha=glow
-  ctx.lineWidth=1.4;ctx.strokeStyle='#ffda82'
-  ctx.beginPath();ctx.arc(72,43,r,0,tau);ctx.stroke()
-  ctx.translate(72,43)
-  ctx.fillStyle='#fff2bc'
-  for(let i=0;i<8;i++){
-   ctx.rotate(Math.PI/4)
-   ctx.beginPath();ctx.moveTo(-2,0);ctx.lineTo(0,i%2?-23:-12);ctx.lineTo(2,0);ctx.fill()
-  }
+  ctx.translate(73,19);ctx.scale(glow,glow)
+  ctx.fillStyle='#ff9982'
+  ctx.fill(new Path2D('M0 9 C-25 -6 -9 -15 0 -6 C9 -15 25 -6 0 9'))
  }
  ctx.restore()
 }
