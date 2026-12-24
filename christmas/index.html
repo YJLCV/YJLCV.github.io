@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="christmas.jpg">
 <link rel="preload" href="roman.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="italic.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=festive13">
+<link rel="stylesheet" href="style.css?v=pinch14">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -66,9 +66,9 @@
   <canvas id="lights" aria-hidden="true"></canvas>
   <button id="leave" aria-label="Back to card">×</button>
   <div id="lesson">
-   <svg aria-hidden="true" viewBox="0 0 120 144"><use href="#fingerHeart"/></svg>
-   <h2>Make a finger heart</h2>
-   <p id="hint" role="status">Show one hand to the camera.</p>
+   <canvas id="demo" aria-hidden="true" width="328" height="376"></canvas>
+   <h2>Pinch to light the sky</h2>
+   <p id="hint" role="status">Raise one hand in the frame.</p>
   </div>
   <div id="steps">
    <p id="meterText" role="status"></p>
@@ -86,7 +86,7 @@
  <div id="info" role="dialog" aria-labelledby="title" aria-modal="true">
   <button id="back" aria-label="Close">×</button>
   <h2 id="title">Make a wish</h2>
-  <svg id="example" role="img" aria-label="One hand with the thumb and index finger crossed at the tips" viewBox="0 0 120 144"><use href="#fingerHeart"/></svg>
+  <canvas id="example" width="410" height="470" role="img" aria-label="The thumb and index finger gently pinch together"></canvas>
   <p id="moves">Bring your thumb and index finger together like this to light up the sky.</p>
   <p id="privacy">Your camera stays on this device.</p>
   <p id="status" role="status"></p>
@@ -94,9 +94,10 @@
   <button id="touch">Tap for fireworks</button>
  </div>
 </div>
-<script src="tower.js?v=festive13"></script>
-<script src="field.js?v=festive13"></script>
-<script src="sky.js?v=festive13"></script>
-<script src="card.js?v=festive13"></script>
+<script src="tower.js?v=pinch14"></script>
+<script src="field.js?v=pinch14"></script>
+<script src="sky.js?v=pinch14"></script>
+<script src="pinch.js?v=pinch14"></script>
+<script src="card.js?v=pinch14"></script>
 
 </body></html>

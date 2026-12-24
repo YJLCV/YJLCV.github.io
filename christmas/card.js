@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const scene=new Field($('night')), overlay=$('overlay'), start=$('start'), statusLine=$('status')
 const guide=$('guide'),music=$('song'),toggle=$('turn'),video=$('view'),preview=$('handview'),handBtn=$('hands')
 let silent=false, pressed=null,releaseTime=-1000,lastDraw=0,stream=null,tracking=false,cameraModel=null,attempt=0
-let cameraWatch,modelPromise,loading='',phase='card',frameHands=[],lastGood=0,held=0
+let cameraWatch,modelPromise,loading='',phase='card',frameHand=null
 let lastFrame=0,previousVideoTime=-1,started=0,showSky=null,skyAt=0
 const root=$('scene'),panel=$('challenge'),lights=$('lights'),g=lights.getContext('2d')
 const tau=Math.PI*2
@@ -133,7 +133,7 @@ async function detector(){
   try{
    cameraModel=await HandLandmarker.createFromOptions(files,{
    baseOptions:{modelAssetBuffer,delegate:'CPU'},runningMode:'VIDEO',numHands:1,
-   minHandDetectionConfidence:.34,minHandPresenceConfidence:.32,minTrackingConfidence:.4})
+   minHandDetectionConfidence:.27,minHandPresenceConfidence:.25,minTrackingConfidence:.36})
    label('Gestures ready')
    return cameraModel
   }finally{URL.revokeObjectURL(url)}
@@ -146,7 +146,10 @@ function stop(){
  attempt++;clearTimeout(cameraWatch)
  if(stream)for(const t of stream.getTracks())t.stop()
  stream=null;video.pause();video.srcObject=null;preview.hidden=true
- tracking=false;frameHands=[];held=lastGood=0;previousVideoTime=-1
+ tracking=false;frameHand=null;previousVideoTime=-1
+ zoom=false;misses=seenAt=nearAt=previousGap=0
+ crop.getContext('2d').clearRect(0,0,384,384)
+ preview.getContext('2d').clearRect(0,0,preview.width,preview.height)
 }
 function show(mode){
  phase=mode;panel.hidden=mode==='card'
@@ -197,60 +200,73 @@ start.onclick=async()=>{
   track.onended=()=>{if(id===attempt)dialog(unavailable)}
   clearTimeout(cameraWatch);hide();show('camera')
   tracking=true;preview.hidden=false;started=performance.now()
-  $('hint').textContent='Show one hand to the camera.'
-  $('meterText').textContent='Bring your thumb and index finger together.'
+  $('hint').textContent='Raise one hand in the frame.'
+  $('meterText').textContent='Follow the glowing dots.'
   $('leave').focus({preventScroll:true})
   detector().catch(()=>{if(id===attempt)dialog(unavailable)})
  }catch{if(id===attempt)dialog(unavailable)}
 }
-// Either hand works. Measure in palm lengths so a loose pinch and a
-// foreshortened finger heart look similar across camera angles.
-function heartPose(hands,aspect){
- const p=hands[0]
- if(!p)return 'Show one hand to the camera.'
- const distance=(a,b)=>Math.hypot((p[a].x-p[b].x)*aspect,p[a].y-p[b].y)
- const size=Math.max(distance(0,9),distance(5,17))
- if(size<.044)return 'Move your hand a little closer.'
- const d=(a,b)=>distance(a,b)/size
- const thumb=d(0,4),index=d(0,8),gap=d(4,8)
- const jointGap=Math.min(d(3,8),d(4,7),d(3,7))
- // Keep a relaxed hand eligible without mistaking a fist for a pinch.
- if(index<.96||thumb<.83||d(5,8)<.31||Math.max(thumb,index)<1.12)
-  return 'Lift your thumb and index finger.'
- if(gap>.84||(gap>.56&&jointGap>.62))
-  return 'Bring your fingertips closer.'
- const raised=[12,16,20].filter(i=>d(0,i)>d(0,i-2)+.2)
- if(raised.length===3&&gap>.4||raised.includes(12)&&d(8,12)>.67&&gap>.42)
-  return 'Relax your other fingers.'
- // A clear match triggers quickly. Allow a wider gap for a slightly
- // longer pose so someone still forming the gesture can finish it.
- return gap<=.54||jointGap<=.34?180:320
+// Try a second framing when the hand is small in the camera feed.
+// Keep tracking in the successful framing and map results back to the preview.
+const crop=document.createElement('canvas')
+crop.width=crop.height=384
+let zoom=false,misses=0,seenAt=0,nearAt=0,previousGap=0
+function readHand(now){
+ const width=video.videoWidth,height=video.videoHeight
+ const side=Math.min(width,height)*.8
+ const left=(width-side)/2,top=(height-side)/2
+ if(zoom)crop.getContext('2d').drawImage(video,left,top,side,side,0,0,384,384)
+ let hand=cameraModel.detectForVideo(zoom?crop:video,now).landmarks[0]
+ if(!hand){
+  zoom=!zoom&&++misses%4===0
+  return null
+ }
+ misses=0
+ if(zoom){
+  hand=hand.map(p=>({x:(p.x*side+left)/width,y:(p.y*side+top)/height}))
+  if(hand.some(p=>Math.abs(p.x-.5)*width>.47*side||Math.abs(p.y-.5)*height>.47*side))zoom=false
+ }
+ return hand
 }
-function consume(hands,now){
- const pose=heartPose(hands,video.videoWidth/video.videoHeight)
- const matched=typeof pose==='number'
- if(!matched&&lastGood&&now-lastGood<=165)return
- frameHands=hands
- if(matched){
-  if(!lastGood||now-lastGood>300)held=0
-  else held+=Math.min(120,now-lastGood)/pose
-  lastGood=now
- }else held=lastGood=0
+// Only the gap between the two tips matters. The palm supplies the scale,
+// not a pose requirement. A close match needs just one frame.
+function pinchGap(hand,aspect){
+ const dist=(i,j)=>Math.hypot((hand[i].x-hand[j].x)*aspect,hand[i].y-hand[j].y)
+ const palm=Math.max(dist(0,9),dist(5,17),dist(0,5)*.87)
+ return palm<.028?Infinity:dist(4,8)/palm
+}
+function consume(hand,now){
+ if(!hand&&seenAt&&now-seenAt<155)return
+ frameHand=hand
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text}
- set($('hint'),matched?'There it is!':pose)
- set($('meterText'),matched?'Make a wish…':!hands.length?'Either hand works.':'A gentle pinch is enough.')
- if(held>=1)celebrate(now)
+ if(!hand){
+  nearAt=previousGap=seenAt=0
+  set($('hint'),'Raise one hand in the frame.')
+  set($('meterText'),'Follow the glowing dots.')
+  return
+ }
+ const gap=pinchGap(hand,video.videoWidth/video.videoHeight)
+ // Accept fingertips that are still apart as soon as they move inward.
+ // For a wider, stationary pinch, confirm with just one more detection.
+ const moving=seenAt&&now-seenAt<260&&Number.isFinite(previousGap)&&previousGap-gap>.1
+ if(gap<=.81||(gap<=1.1&&moving)||(gap<=1.02&&nearAt&&now-nearAt<240)){
+  celebrate(now)
+  return
+ }
+ nearAt=gap<=1.02?now:0
+ previousGap=gap;seenAt=now
+ set($('hint'),Number.isFinite(gap)?'Bring the two dots together.':'Move a little closer.')
+ set($('meterText'),'A gentle pinch is enough.')
 }
 function camera(now){
  if(!skyAt||now-skyAt>110){scene.atmosphere(scene.t+(now-started)/1000,0);skyAt=now}
- if(!cameraModel){
-  $('hint').textContent=now-started>5200?'Still loading? Tap for fireworks below.':'Show one hand to the camera.'
+ if(!cameraModel&&$('meterText').textContent!==loading){
   $('meterText').textContent=loading
  }
  if(video.readyState<2)return
- if(cameraModel&&now-lastFrame>=40&&video.currentTime!==previousVideoTime){
+ if(cameraModel&&now-lastFrame>=32&&video.currentTime!==previousVideoTime){
   previousVideoTime=video.currentTime
-  try{consume(cameraModel.detectForVideo(video,now).landmarks,now)}
+  try{consume(readHand(now),now)}
   catch{cameraModel=null;dialog(unavailable);return}
   lastFrame=now
   if(!tracking)return
@@ -262,32 +278,35 @@ function camera(now){
  const scale=Math.min((wide?.46:1)*W/video.videoWidth,(bottom-top)/video.videoHeight)
  const w=scale*video.videoWidth,h=scale*video.videoHeight,x=(W-w)/2,y=(top+bottom-h)/2
  v.clearRect(0,0,W,H)
- v.save();v.translate(x+w,y);v.scale(-1,1);v.globalAlpha=.72;v.drawImage(video,0,0,w,h);v.restore()
+ v.save();v.translate(x+w,y);v.scale(-1,1);v.globalAlpha=frameHand?.83:.51;v.drawImage(video,0,0,w,h);v.restore()
  const mask=v.createLinearGradient(0,y,0,y+h)
  for(const [k,a] of [[0,0],[.1,1],[.9,1],[1,0]])mask.addColorStop(k,'rgba(0,0,0,'+a+')')
  v.globalCompositeOperation='destination-in';v.fillStyle=mask;v.fillRect(0,0,W,H);v.globalCompositeOperation='source-over'
  g.clearRect(0,0,W,H)
- const hand=frameHands[0]
- if(!hand)return
+ const hand=frameHand,time=now-started
+ const size=Math.min(w,h)*.86
+ if(!hand){
+  targetCorners(g,W/2,y+h/2,size)
+  pinchDemo(g,W/2,y+h/2,size,time,true)
+  return
+ }
  const xy=p=>[x+(1-p.x)*w,y+p.y*h]
  const [a,b]=xy(hand[4]),[c,d]=xy(hand[8])
- if(lastGood){
-  const r=Math.min(48,Math.min(w,h)*.115),cx=(a+c)/2,cy=(b+d)/2
-  g.drawImage(scene.flames[0],cx-r,cy-r,2*r,2*r)
-  g.strokeStyle='#ffe5a3';g.lineWidth=3;g.beginPath()
-  g.arc(cx,cy,r,-tau/4,tau*(held-.25));g.stroke()
-  g.beginPath()
-  for(let i=0;i<16;i++){
-   const a=i*tau/16,len=r*(i%2?.11:i%4?.28:.53)
-   g.lineTo(cx+len*Math.cos(a),cy+len*Math.sin(a))
-  }
-  g.fillStyle='#fff0bf';g.fill()
- }else{
-  for(const [u,t,color] of [[a,b,'#ffb269'],[c,d,'#ffefd1']]){
-   g.drawImage(scene.flames[0],u-26,t-26,52,52)
-   g.strokeStyle=color;g.lineWidth=1.6;g.beginPath();g.arc(u,t,8,0,tau);g.stroke()
-  }
- }
+ const k=Math.min(1.8,Math.max(1,size/245))
+ g.save()
+ g.shadowColor='#00110d';g.shadowBlur=5
+ g.setLineDash([3,5]);g.lineWidth=1.6;g.strokeStyle='#fff3c47f'
+ g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()
+ g.setLineDash([])
+ pinchArrows(g,a,b,c,d,reduce?.5:(time%870)/870,k)
+ tipLamp(g,a,b,'#ffb34e',1.3*k)
+ tipLamp(g,c,d,'#90f2e2',1.3*k)
+ g.restore()
+}
+function drawExample(canvas,now){
+ const ctx=canvas.getContext('2d')
+ ctx.clearRect(0,0,canvas.width,canvas.height)
+ pinchDemo(ctx,canvas.width/2,canvas.height/2,canvas.height,now,false)
 }
 function celebrate(now){
  stop();hide();show('party');started=now
@@ -299,7 +318,11 @@ function celebrate(now){
 }
 function frame(now){
  if(!document.hidden&&now-lastDraw>=(phase==='camera'?30:reduce&&!pressed&&scene.k===scene.dest?90:21)){
-  if(phase==='camera')camera(now)
+  if(!overlay.hidden&&!$('example').hidden)drawExample($('example'),now)
+  if(phase==='camera'){
+   camera(now)
+   if(tracking)drawLesson($('demo'),now-started,frameHand||video.readyState<2)
+  }
   else{
    if(phase==='party')scene.party=Math.min(1,(now-started)/840)
    scene.draw(Math.min(.1,(now-lastDraw)/1000)*(reduce&&!pressed&&scene.k===scene.dest?.13:1))

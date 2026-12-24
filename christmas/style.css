@@ -50,9 +50,9 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 #guide{pointer-events:auto;padding:10px 4px;margin:-10px 0;min-height:40px}
 #handview{inset:0;width:100%;height:100%;z-index:-1;mix-blend-mode:screen}
 #info h2{margin-bottom:12px}
-#example,#lesson svg{display:block;color:#f3ce95;filter:drop-shadow(0 0 12px #ffbd5e35);margin:0 auto}
+#example,#demo{display:block;width:auto;color:#f3ce95;filter:drop-shadow(0 0 12px #ffbd5e35);margin:0 auto}
 #example{height:clamp(98px,19vh,158px);margin-bottom:10px}
-#lesson svg{height:clamp(75px,13vh,145px)}
+#demo{height:clamp(75px,13vh,145px)}
 #moves{font:21px/1.35 Christmas,Georgia,serif;text-wrap:balance}
 #privacy{font-size:13px;color:#b6c9c4;margin:14px 0 22px}
 #status{margin:10px auto 14px}
@@ -77,7 +77,7 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 #message{max-width:96vw;margin:auto;text-wrap:balance}
 @keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-height:620px){
- #lesson{top:1vh}#lesson h2{font-size:min(8.5vw,6vh);margin:0 0 1vh}#lesson svg{height:12vh}
+ #lesson{top:1vh}#lesson h2{font-size:min(8.5vw,6vh);margin:0 0 1vh}#demo{height:12vh}
  #steps,#finale{bottom:2vh}#meterText{font-size:18px;margin-bottom:5px}#finale p{margin-bottom:1vh}
  #info{padding:18px 22px 6px}#info h2{font-size:30px}#moves{font-size:17px}#privacy{margin:5px 0}
 }
@@ -89,7 +89,7 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 
 @media(min-aspect-ratio:6/5){
  #lesson{top:50%;left:1%;width:26%;transform:translateY(-50%)}
- #lesson svg{height:min(15vw,26vh)}
+ #demo{height:min(15vw,26vh)}
  #lesson h2{font-size:min(3.4vw,6.3vh);margin:2vh 0}
  #hint{min-height:2.8em;font-size:clamp(13px,1.5vw,19px);padding:0 3px}
  #steps{left:73%;width:26%;bottom:50%;transform:translateY(50%)}
