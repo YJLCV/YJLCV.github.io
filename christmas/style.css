@@ -37,8 +37,6 @@ footer{position:absolute;bottom:max(calc(var(--v)*4.2),calc(env(safe-area-inset-
 #info{position:relative;width:min(100%,398px);padding:42px 25px 12px;border:1px solid #ebc48a49;background:#0a1212f5;border-radius:24px;box-shadow:0 10px 70px #0007}
 h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px;letter-spacing:-.03em}
 #back{position:absolute;top:5px;right:5px;width:44px;height:44px;font:25px Georgia;color:var(--gold)}
-#moves p{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eac78824;font-size:14px;line-height:1.5;padding:12px 0;gap:4px}
-#moves em{font:italic 18px/1.2 Christmas,serif;color:var(--gold)}
 #privacy,#status{font-size:14px;line-height:1.55;margin:15px auto 23px;color:#d6d6cf;text-wrap:balance}
 #status{color:#ffdda6}
 #status:empty{display:none}
@@ -48,51 +46,37 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 #touch{color:#d9c09e;margin-top:4px}
 @media(max-width:600px){header{top:max(7.6vh,calc(env(safe-area-inset-top) + 20px))}#sound{top:max(4px,env(safe-area-inset-top));right:6px}h1{margin-top:1.4vh}.name{letter-spacing:.185em}}
 @media(max-height:570px){header{top:2vh}.name{font-size:10px}h1{font-size:7.2vh;margin:2px 0}#message{font-size:16px}footer{bottom:2vh;gap:4px}#hands{height:40px;font-size:14px}#guide{font-size:13px}}
-@media(max-width:355px){#moves p{font-size:13px}#info{padding-left:17px;padding-right:17px}#moves em{font-size:16px}}
+@media(max-width:355px){#info{padding-left:17px;padding-right:17px}}
 #guide{pointer-events:auto;padding:10px 4px;margin:-10px 0;min-height:40px}
 #handview{inset:0;width:100%;height:100%;z-index:-1;mix-blend-mode:screen}
-#signal{display:none}
-.live #signal{display:block;letter-spacing:.15em;text-transform:uppercase;color:#ffdc9b;font-size:12px;text-shadow:0 1px 6px black}
-.live footer{gap:9px;padding-top:42px;background:linear-gradient(transparent,#030707d9 33%,#030707eb 80%,transparent)}
-.live #guide{font-size:clamp(14px,3.9vw,18px);letter-spacing:.01em;color:#fff6eb}
-.live header{background:linear-gradient(#030709b0,transparent);text-shadow:0 1px 6px #000}
-.live #message{color:#fff;text-shadow:0 1px 6px #000}
-.live #hands{height:42px;font-size:14px}
-.live #turn{bottom:21%}
-@media(max-height:570px){.live header .name{display:none}.live #signal{font-size:10px}.live footer{gap:3px}.live #guide{font-size:14px}}
-
-/* Guided tracing and the closing greeting */
-#challenge{position:absolute;inset:0;touch-action:none}
-#lights{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#info h2{margin-bottom:12px}
+#example{display:block;width:68%;max-height:18vh;margin:0 auto 8px;color:#ecc891;stroke-width:2}
+#moves{font:21px/1.35 Christmas,Georgia,serif;text-wrap:balance}
+#privacy{font-size:13px;color:#b6c9c4;margin:14px 0 22px}
+#status{margin:10px auto 14px}
+#handview,#lights,#challenge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#handview{z-index:-1;mix-blend-mode:screen}
+#challenge button{pointer-events:auto}
 #leave{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;width:44px;height:44px;font:30px Georgia;color:var(--gold)}
-.tracing header,.tracing footer,.tracing #turn,.celebrating footer,.celebrating #turn{visibility:hidden}
-.tracing #night{opacity:.66}
-.tracing #handview{mix-blend-mode:screen;opacity:.85}
-.tracing #sound,.celebrating #sound{z-index:3}
-#lesson,#steps,#finale{position:absolute;left:0;width:100%;pointer-events:none;text-shadow:0 1px 5px #000}
-#lesson{top:max(6vh,calc(env(safe-area-inset-top) + 26px))}
-#lesson h2{font-size:clamp(36px,min(12vw,7.5vh),72px);margin:1.3vh auto}
-#hint{min-height:2.8em;font-size:clamp(15px,min(4.2vw,2.5vh),20px);padding:0 18px;line-height:1.4;text-wrap:balance;color:#fffaef}
-#steps,#finale{bottom:max(4.5vh,calc(env(safe-area-inset-bottom) + 8px));display:grid;justify-items:center;gap:12px}
-#meterText{font:italic clamp(20px,3vh,30px)/1.15 Christmas,serif;color:#ffe6b3}
-#meter{display:block;width:min(58vw,260px);height:3px;border:0;border-radius:6px;overflow:hidden;background:#ffeac42e;appearance:none;accent-color:#fbd188}
-#meter::-webkit-progress-bar{background:transparent}
-#meter::-webkit-progress-value{background:#fbd188;transition:width .18s}
-#choice{margin-top:5px;display:flex;gap:8px}
-#choice button,#finale button{height:44px;padding:0 20px;border-radius:40px;border:1px solid #efd6a964;font-size:14px;background:#061315bc;pointer-events:auto}
-#choice #free,#finale #return{border-color:transparent;color:var(--gold);background:none}
-#finale{display:block}
+.camera header,.camera footer,.camera #turn,.celebrating footer,.celebrating #turn{visibility:hidden}
+.camera #night{opacity:.62}
+#lesson,#steps,#finale{position:absolute;left:0;width:100%;text-shadow:0 1px 5px #000}
+#lesson{top:max(6vh,calc(env(safe-area-inset-top) + 25px))}
+#lesson h2{font-size:clamp(34px,min(12vw,7.5vh),72px);margin:1.3vh auto}
+#hint{font-size:clamp(15px,min(4.2vw,2.5vh),20px);padding:0 18px;line-height:1.4;text-wrap:balance;color:#fffaef}
+#steps,#finale{bottom:max(4.5vh,calc(env(safe-area-inset-bottom) + 8px))}
+#meterText{font:italic clamp(19px,3vh,30px)/1.2 Christmas,serif;color:#ffe6b3;margin:0 auto 15px}
+#manual,#finale button{height:44px;padding:0 20px;border-radius:40px;border:1px solid #efd6a964;font-size:14px;background:#061315bc}
+#finale #return{border-color:transparent;color:var(--gold);background:none}
 #finale p{font:clamp(22px,3.8vh,38px) Christmas,serif;color:#ffeed2;margin-bottom:2vh}
 #finale em{color:#f3c98c}
 .celebrating header,.celebrating #finale{animation:arrive 1.2s ease both}
 .celebrating #finale{animation-delay:.45s}
-.celebrating #lights{pointer-events:none}
-.celebrating #message{max-width:96vw;margin:auto;text-wrap:balance}
+#message{max-width:96vw;margin:auto;text-wrap:balance}
 @keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-height:620px){
- #lesson{top:3vh}#lesson .name{display:none}#lesson h2{font-size:7vh;margin:0 0 1vh}
- #hint{min-height:1.4em}#steps,#finale{bottom:2vh;gap:6px}#choice{margin:0}
- #choice button,#finale button{height:39px}#meterText{font-size:18px}
- #finale p{margin-bottom:1vh}
+ #lesson{top:3vh}#lesson h2{font-size:7vh;margin:0 0 1vh}
+ #steps,#finale{bottom:2vh}#meterText{font-size:18px;margin-bottom:5px}#finale p{margin-bottom:1vh}
+ #info{padding:18px 22px 6px}#info h2{font-size:30px}#moves{font-size:17px}#privacy{margin:5px 0}
 }
 @media(prefers-reduced-motion:reduce){.celebrating header,.celebrating #finale{animation:none}}

@@ -21,7 +21,7 @@
 <link rel="apple-touch-icon" href="christmas.jpg">
 <link rel="preload" href="roman.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="italic.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=tree7">
+<link rel="stylesheet" href="style.css?v=heart8">
 </head>
 <body>
 <img src="christmas.jpg" width="640" height="640" aria-hidden="true" alt="" style="position:absolute;left:-1000px;top:0;pointer-events:none">
@@ -30,18 +30,17 @@
  <header>
   <p class="name">For Professor Hongsheng Zhang</p>
   <h1>Merry <em>Christmas</em></h1>
-  <p id="message" aria-live="polite">Wishing you and your family peace and joy.</p>
+  <p id="message" aria-live="polite">Wishing you and your family a joyful Christmas.</p>
  </header>
  <button id="sound" aria-label="Play music" aria-pressed="false">
   <svg stroke="currentColor" stroke-width="1.4" stroke-linecap="round" viewBox="0 0 30 30"><path d="M5 13v5"/><path d="M10 9v12"/><path d="M15 5v20"/><path d="M20 10v10"/><path d="M25 13v5"/><path class="off" d="M4 4l22 22"/></svg>
  </button>
- <button id="turn" aria-label="Turn the tree into a globe"></button>
+ <button id="turn" aria-label="Reveal the Jockey Club Tower"></button>
  <footer>
-  <span id="signal"></span>
   <button type="button" id="guide">Tap the tree <i></i> Drag to rotate</button>
   <button id="hands">
-   <svg fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 26 26"><path d="M7 14V5.7a1.65 1.65 0 0 1 3.3 0V12 3.8a1.65 1.65 0 1 1 3.3 0V12 5.1a1.65 1.65 0 0 1 3.3 0V13 8a1.65 1.65 0 1 1 3.3 0v8a7.5 7.5 0 0 1-7.5 7.5c-4 0-6-2.5-8-6l-2.1-4.1c-1.1-2.4 1.3-3.6 2.7-1.7L7 14z"/></svg>
-   <span>Trace a Christmas tree</span>
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M12 21C10 19 2 14 2 8a5.25 5.25 0 0 1 10-2 5.25 5.25 0 0 1 10 2c0 6-8 11-10 13Z"/></svg>
+   <span>Make a heart</span>
   </button>
  </footer>
  <canvas id="handview" width="144" height="144" hidden></canvas>
@@ -49,18 +48,16 @@
   <canvas id="lights" aria-hidden="true"></canvas>
   <button id="leave" aria-label="Back to card">×</button>
   <div id="lesson">
-   <p class="name">A Christmas wish</p>
-   <h2>Trace the tree</h2>
-   <p id="hint" role="status"></p>
+   <h2>Make a heart</h2>
+   <p id="hint" role="status">Raise both hands.</p>
   </div>
   <div id="steps">
-   <p id="meterText"></p>
-   <progress id="meter" max="100" value="0" aria-label="Tree outline"></progress>
-   <div id="choice"><button id="manual">Draw by touch</button><button id="free">Free play</button></div>
+   <p id="meterText" role="status"></p>
+   <button id="manual">Tap for fireworks</button>
   </div>
   <div id="finale" hidden>
-   <p>May your new year <em>shine.</em></p>
-   <button id="replay">Trace again</button><button id="return">Back to card</button>
+   <p>Happy <em>New Year!</em></p>
+   <button id="replay">More fireworks</button><button id="return">Back to card</button>
   </div>
  </section>
  <video muted playsinline webkit-playsinline autoplay id="view"></video>
@@ -69,19 +66,21 @@
 <div id="overlay" hidden>
  <div id="info" role="dialog" aria-labelledby="title" aria-modal="true">
   <button id="back" aria-label="Close">×</button>
-  <h2 id="title">Light up the tree</h2>
-  <div id="moves">
-   <p>Point your index finger <em>Find the star</em></p>
-   <p>Follow the golden ring <em>Trace the tree</em></p>
-   <p>Return to the star <em>Make a wish</em></p>
-  </div>
-  <p id="privacy">Keep your hand in view. Your camera stays on this device. Nothing is saved or uploaded.</p>
+  <h2 id="title">Make a wish</h2>
+  <svg id="example" viewBox="0 0 240 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+   <defs><path id="half" d="M9 55 29 50 48 24Q56 12 75 12Q91 12 101 20L117 37Q123 46 114 47Q111 47 107 44L91 32Q83 26 73 33Q61 43 72 57L91 74 115 90Q123 99 112 100L69 84Q46 87 32 75L9 81 M37 40 58 25Q64 21 72 22 M45 48 59 39 M48 57 60 53 M68 83Q57 74 62 64"/></defs>
+   <use href="#half"/><use href="#half" transform="translate(240 0) scale(-1 1)"/>
+   <path fill="#efaf82" stroke="none" d="M120 77C94 62 111 51 120 61 129 51 146 62 120 77"/>
+  </svg>
+  <p id="moves">Touch your index fingertips and thumbs to form a heart. Hold it for a moment to light up the sky.</p>
+  <p id="privacy">Your camera stays on this device.</p>
   <p id="status" role="status"></p>
-  <button id="start">Trace with camera</button>
-  <button id="touch">Draw by touch</button>
+  <button id="start">Use camera</button>
+  <button id="touch">Tap for fireworks</button>
  </div>
 </div>
-<script src="field.js"></script>
-<script src="card.js?v=tree7"></script>
-<script src="trace.js?v=tree7"></script>
+<script src="tower.js?v=heart8"></script>
+<script src="field.js?v=heart8"></script>
+<script src="card.js?v=heart8"></script>
+
 </body></html>

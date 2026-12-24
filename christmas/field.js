@@ -5,7 +5,7 @@ class Field{
   this.layer=document.createElement('canvas');this.l=this.layer.getContext('2d')
   this.halo=document.createElement('canvas');this.b=this.halo.getContext('2d')
   this.t=0;this.spin=.22;this.v=0;this.k=0;this.dest=0;this.heading=0
-  this.sparks=[];this.map=null
+  this.sparks=[];this.party=0;this.yaw=.76
   let seed=1984
   const rand=()=>((seed=1664525*seed+1013904223>>>0)/4294967296)
   this.dust=Array.from({length:1260},()=>[rand(),rand(),rand(),rand(),rand()])
@@ -39,17 +39,6 @@ class Field{
    p[ind+3]=amp;p[ind+4]=v;p[ind+5]=rand()*6.28
    p[ind+6]=(rand()-.5)*2.58;p[ind+7]=(rand()-.5)*1.92;p[ind+8]=(rand()-.5)*1.3
   }
- }
- setLand(raw){
-  let v=new Uint16Array(raw)
-  if(v.length!==this.N*2)throw Error('Incomplete atlas')
-  for(let i=0;i<this.N;i++){
-   const a=(v[i*2]/65535*360-180-114.14)*Math.PI/180,b=(.5-v[2*i+1]/65535)*Math.PI
-   this.p[i*12+9]=Math.sin(a)*Math.cos(b)
-   this.p[i*12+10]=Math.sin(b)
-   this.p[i*12+11]=Math.cos(a)*Math.cos(b)
-  }
-  this.map=true
  }
  resize(w,h,dpr,upper,lower){
   this.w=w;this.h=h
@@ -111,15 +100,7 @@ class Field{
     let size=(.3+1.32*c*c)*sp;g.fillRect(x,y,size,size)
    }
   }
-  if(k>.001){
-   g.save()
-   let R=this.rad
-   const grad=g.createRadialGradient(cx,cy,0,cx,cy,R*1.16)
-   grad.addColorStop(0,'#051c24');grad.addColorStop(.72,'#06202d');grad.addColorStop(.84,'#16536c');grad.addColorStop(.86,'#55a1b1');grad.addColorStop(.871,'#0d394b');grad.addColorStop(1,'#000000')
-   g.globalAlpha=k*.72;g.fillStyle=grad;g.fillRect(0,0,w,h)
-   g.restore()
-  }
-  if(k<.99){
+  {
    const y0=this.base+ht*.054
    g.save();g.translate(cx,y0);g.scale(1,.069)
    this.glow(0,0,.83*ht,0,.55*(1-k));this.glow(0,0,.29*ht,1,.74*(1-k))
@@ -135,6 +116,7 @@ class Field{
  draw(dt){
   this.t+=dt
   const {t,g,cx,cy,ht,sp,rad,p,lw,lh,scale}=this
+  if(this.dest&&!this.tower)this.tower=new Tower(this)
   this.k+=Math.sign(this.dest-this.k)*Math.min(Math.abs(this.k-this.dest),dt*.59)
   let k=this.k*this.k*(3-2*this.k),explode=Math.sin(k*Math.PI),scatter=explode*explode
   this.v*=Math.exp(-4*dt)
@@ -143,12 +125,20 @@ class Field{
    this.heading+=dt*(this.v-this.heading*1.1)
   }
   this.atmosphere(t,k)
-  const ca=Math.cos(this.spin),sa=Math.sin(this.spin),theta=this.heading-.285+Math.sin(t*.275)*.126
-  const C=Math.cos(theta),S=Math.sin(theta),cp=.9578,sl=.2874
+  const ca=Math.cos(this.spin),sa=Math.sin(this.spin)
+  if(!this.dragging)this.yaw+=this.v*dt*.7
+  const theta=this.yaw+Math.sin(t*.39)*.14,C=Math.cos(theta),S=Math.sin(theta)
+  const unit=Math.min(this.w/87,ht/69)*(1-this.party*.22)
+  const towerY=cy+ht*(.03+this.party*.19)
+  if(k>.45){
+   g.save();g.translate(cx,towerY+unit*27);g.scale(1,.115)
+   this.glow(0,0,unit*53,0,k*.72);g.restore()
+   this.tower.draw(g,t,theta,unit,cx,towerY,Math.min(1,(k-.45)*2.1))
+  }
   const soil=ht*.358, pixels=this.bitmap.data
   pixels.fill(0)
   const sun=[],aa=Math.cos(t*1.9),bb=Math.sin(t*1.9)
-  for(let i=0;i<this.N;i++){
+  if(k<1)for(let i=0;i<this.N;i++){
    let o=i*12,px=p[o],py=p[o+1],pz=p[o+2]
    let z=pz*ca-px*sa,u=px*ca+pz*sa
    let X=u*soil,Y=(py-.5)*ht+z*ht*.054
@@ -158,13 +148,12 @@ class Field{
    let gr=.51+.43*c,bl=.24+.57*c*c,rr=1.06
    if(i%6===1){gr=.87;bl=.78;rr=.68}
    if(k>0){
-    let z2=p[o+11]*C-p[o+9]*S
-    let depth=z2*cp+p[o+10]*sl
-    let x2=(p[o+9]*C+p[o+11]*S)*rad
-    let y2=(z2*sl-p[o+10]*cp)*rad
+    const z2=p[o+11]*C-p[o+9]*S
+    const x2=(p[o+9]*C+p[o+11]*S)*unit
+    const y2=(23-p[o+10]+z2*.19)*unit+towerY-cy
     X+=(x2-X)*k;Y+=(y2-Y)*k
-    a+=((depth<0?.023:(.53+.62*c)*(.69+.33*depth+.24*tw))-a)*k
-    if(c<.79){rr+=k*(.42-rr);gr+=k*(.855-gr);bl+=k*(1-bl)}
+    a+=((.41+.34*tw)*(1-k+.016)-a)*k
+    if(c<.38){rr+=k*(.44-rr);gr+=k*(.88-gr);bl+=k*(1-bl)}
     if(scatter>0){
      X+=scatter*ht*(p[o+6]*aa-p[o+8]*bb)
      Y+=scatter*ht*p[o+7];a+=scatter*(.25+.22*tw-a)
@@ -204,7 +193,7 @@ class Field{
    this.shine(cx,this.top,(.071+.006*Math.cos(t*2))*ht,f)
    g.save();g.translate(cx,this.top);g.scale(1,.028);this.glow(0,0,.34*ht,1,f*.84);g.restore()
   }
-  if(k>.5)this.globe(theta,(k-.5)*2)
+
   for(let i=this.sparks.length-1;i>=0;i--){
    let s=this.sparks[i],j=s.age+=dt
    if(j>s.life){this.sparks.splice(i,1);continue}
@@ -227,41 +216,5 @@ class Field{
    }
    g.globalAlpha=opacity*(j?.15:.64);g.stroke()
   }
- }
- globe(theta,op){
-  const {g,cx,cy,rad,t,sp}=this
-  g.save();g.translate(cx,cy)
-  g.strokeStyle='#abeaff';g.globalAlpha=.17*op;g.lineWidth=.65*sp
-  const project=(lat,lon)=>{
-    const a=lat*Math.PI/180,b=(lon-114.14)*Math.PI/180+theta
-    return [Math.cos(a)*Math.sin(b),.2874*Math.cos(a)*Math.cos(b)-.9578*Math.sin(a),.9578*Math.cos(a)*Math.cos(b)+.2874*Math.sin(a)]
-  }
-  for(let j=0;j<19;j++){
-   let skip=true;g.beginPath()
-   for(let i=0;i<=120;i++){
-    let [x,y,z]=j<12?project(i*1.5-90,j*30):project((j-15)*20,i*3)
-    if(z<0){skip=true;continue}
-    if(skip)g.moveTo(x*rad,y*rad);else g.lineTo(x*rad,y*rad)
-    skip=false
-   }
-   g.stroke()
-  }
-  g.beginPath();g.arc(0,0,rad,0,Math.PI*2);g.stroke()
-  let [x,y,z]=project(22.283,114.137)
-  if(z>.02){
-   x*=rad;y*=rad
-   const a=Math.min(1,z*4)*op
-   for(let i=0;i<2;i++){
-    let f=(t*.58+i*.5)%1
-    g.globalAlpha=a*(1-f);g.lineWidth=1.2;g.strokeStyle='#ffcd81'
-    g.beginPath();g.arc(x,y,(5+f*31)*sp,0,Math.PI*2);g.stroke()
-   }
-   this.glow(x,y,44*sp,0,a);this.shine(x,y,12*sp,a)
-   g.globalCompositeOperation='source-over';g.globalAlpha=a
-   g.font='500 '+Math.max(12,13*sp)+'px Arial, sans-serif';g.textAlign='center'
-   g.shadowColor='#000';g.shadowBlur=6;g.lineWidth=4;g.strokeStyle='#061317'
-   g.strokeText('Hong Kong',x,y-21*sp);g.fillStyle='#ffedc4';g.fillText('Hong Kong',x,y-21*sp)
-  }
-  g.restore()
  }
 }
