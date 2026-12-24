@@ -21,14 +21,15 @@ skyScript.onload=()=>{
   })
  }
 }
-skyScript.src='noel.png?v=script23'
+skyScript.src='noel.png?v=spark24'
 
 // A rolling score: schedule only nearby cues, even after a long background pause.
 class FireworkShow{
  constructor(){
   this.shells=[]
   this.next=0
-  this.period=4.6
+  this.period=7
+  this.letterStart=3.12
   this.lastExtra=-10
   this.colors=[
    ['#ff9e26','#ffe399','#fff8da'],['#ffdda6','#fff6e6','#ffffff'],
@@ -109,7 +110,12 @@ class FireworkShow{
   const t=n*this.period
   const [a,b,c]=this.pairs[(n+Math.floor(n/8)*3)%8]
   const side=Math.random()<.5?-1:1
-  const fire=(dt,x,y,r,color,kind,launch)=>this.shell(t+dt,side*x,y,r,color,kind,launch)
+  // In each seven-second passage the main shells open first. The later
+  // side bursts leave the middle of the sky clear for the greeting.
+  const fire=(dt,x,y,r,color,kind,launch)=>{
+   const short=dt>2.8&&kind==='willow'
+   this.shell(t+dt*.73,side*x,y,short?r*.83:r,color,short?'palm':kind,launch)
+  }
   const pair=(dt,x,y,r,col,shape,lag=.12)=>{
    fire(dt,-x,y,r,col,shape);fire(dt+lag,x,y,r,col,shape)
   }
@@ -125,18 +131,34 @@ class FireworkShow{
   // Outriders echo the main shell in a softer, contrasting colour.
   const offset=(Math.random()-.5)*.07
   const size=.337+Math.random()*.035
-  if(n%5===1&&lettering.length){
-   // A quiet centre for the gold script, bracketed by coloured bursts.
-   pair(.14,.31,.5,.18,b,'palm')
-   fire(.49,0,.46,.21,0,'bloom')
-   pair(1.13,.394,.275,.117,a,'bloom')
-   pair(1.53,.39,.3,.068,c,'ring')
-   pair(2.28,.38,.84,.102,0,'willow')
-   pair(2.76,.37,.279,.1,c,'flash')
-   pair(3.25,.399,.28,.121,b,'dahlia')
-   fan(4.08,0,1)
-   return
+  const bracket=(dt,x,y,r,color,shape,lag=.14)=>{
+   for(const s of [-1,1])this.shell(t+this.letterStart+dt+(s>0?lag:0),s*x,y,r,color,shape,false)
   }
+  const motif=n%5
+  if(motif===0){
+   bracket(.45,.39,.32,.105,0,'flash')
+   bracket(1.55,.392,.27,.123,2,'palm')
+   bracket(2.35,.401,.266,.079,1,'ring')
+  }else if(motif===1){
+   bracket(.26,.397,.46,.156,4,'dahlia',0)
+   bracket(1.44,.389,.255,.118,6,'bloom')
+   bracket(2.09,.378,.268,.089,0,'palm')
+  }else if(motif===2){
+   bracket(.21,.345,.22,.127,7,'palm')
+   bracket(1.59,.384,.258,.104,2,'snow')
+   bracket(1.77,.384,.258,.131,1,'ring')
+  }else if(motif===3){
+   bracket(.29,.33,.807,.208,0,'comet')
+   bracket(1.68,.398,.262,.112,5,'spiral')
+   bracket(2.23,.4,.263,.069,1,'flash')
+  }else{
+   this.shell(t+this.letterStart+.24,0,.445,.224,0,'bloom')
+   bracket(1.33,.4,.265,.102,3,'dahlia')
+   bracket(2.14,.404,.278,.123,4,'bloom')
+  }
+  bracket(1.94,.379,.82,.089,c,'flash')
+  bracket(2.85,.345,.81,.128,b,'comet')
+  bracket(3.41,.267,.56,.139,a,'palm')
   switch(n%8){
    case 0:
     fire(.36,0,.43,size,a,'bloom',n!==0)
@@ -228,37 +250,88 @@ class FireworkShow{
   this.shell(t+.39,0,.414,.31,colors[1],'palm',false)
   this.shell(t+.54,0,.414,.185,colors[2],'ring',false)
  }
- script(t,light){
-  if(t<.64||t>4.64||!lettering.length)return
-  const size=Math.min(this.radius*.9,this.span*.78)
+ script(t,mode,light){
+  if(t<0||!lettering.length)return
+  const size=Math.min(this.radius*.90,this.span*.78)
   const k=size/380,cx=scene.cx,cy=this.top+this.height*.448
-  const fade=Math.max(0,Math.min(1,(t-1.47)*3,(3.64-t)*3))
+  const clamp=x=>Math.min(1,Math.max(0,x))
+  const fade=clamp((t-1.53)*4)*clamp((3.26-t)*4)
   if(fade>0){
-   g.globalAlpha=.53*fade
+   g.globalAlpha=(reduce?.94:.5)*fade
    g.drawImage(skyScript,cx-size/2,cy-110*k,size,k*220)
   }
   if(reduce)return
-  const sweep=(t-1.67)*.74-.55
+  const sweep=(t-1.49)*.75-.58
+  const colors=[['#fff1b7','#ffb343',0],['#fff2e1','#ff9572',3],
+   ['#f2ffff','#81ddff',2],['#ffefa9','#ffbd58',0],['#fff1df','#f7b6ff',4]][mode]
+  const [hot,edge,hue]=colors
   for(const p of lettering){
-   const u=Math.max(0,Math.min(1,(t-.65-p.delay-p.y*.39)/.89))
-   if(!u)continue
-   const scatter=Math.max(0,(t-3.22-p.delay)*1.02)
-   const alpha=Math.min(u*2,1,1-scatter)
+   const row=p.y<.009?0:1
+   const side=p.x<0?-1:1
+   let u,x=p.x,y=p.y
+   if(mode===0){
+    // Two comets sweep along the words, the second a beat behind.
+    const travel=row?p.x+.48:p.x*1.42+.48
+    u=clamp((t-.06-.43*row-.86*travel-.32*p.delay)/.29)
+    if(!u)continue
+    const q=(1-u)**2
+    x+=q*(.065+p.vx*.25)
+    y+=q*((row?.148:-.14)-p.y+p.vy*.34)
+   }else if(mode===1){
+    // Opposite fireworks send two streams across one another.
+    u=clamp((t-.16-p.delay-.16*Math.abs(p.x))/1.15)
+    if(!u)continue
+    const q=(1-u)**2*(1+2*u)
+    x+=q*(-side*.51-p.x)
+    y+=q*(p.vy*.26-p.y)+side*.18*Math.sin(Math.PI*u)
+   }else if(mode===2){
+    // Ice crystals drift down in a wave and freeze into the letters.
+    u=clamp((t-.14-p.delay-.56*(p.y+.29)-.13*p.x)/.99)
+    if(!u)continue
+    const q=(1-u)**1.7
+    x+=q*(p.vx*.48+.085*Math.sin(p.phase+4*u))
+    y-=q*(p.y+.55+p.glint*.12)
+   }else if(mode===3){
+    // A champagne fountain rises from the clock tower and splits overhead.
+    u=clamp((t-.03-p.delay*1.65-.19*row)/1.03)
+    if(!u)continue
+    const q=1-u
+    x=p.x*(1-q*q)+p.vx*q*u*.76
+    y=q*q*.53+2*q*u*(-.32+p.vy*.39)+u*u*p.y
+   }else{
+    // A single expanding shell opens from the centre in a curled spray.
+    u=clamp((t-.15-p.delay*1.5)/1.07)
+    if(!u)continue
+    const q=(1-u)**2,angle=q*2.42
+    x=(p.x*Math.cos(angle)-p.y*Math.sin(angle))*(1-q)+p.vx*q*u
+    y=(p.x*Math.sin(angle)+p.y*Math.cos(angle))*(1-q)+p.vy*q*u
+   }
+   const scatter=clamp((t-2.93-p.delay)/.7)
+   const alpha=Math.min(u*2.1,1-scatter)
    if(alpha<=0)continue
-   const loose=(1-u)**2
    const shimmer=.5+.5*Math.cos(t*7+p.phase*11)
-   const x=cx+size*(p.x*(1-loose)+p.vx*(scatter+loose*u*2))
-   const y=cy+size*(p.y*(1-loose)+p.vy*(scatter+loose*u*2)+.37*scatter**2)
-   const beam=Math.exp(-((p.x-sweep)**2)*260)
-   const r=k*(.5+.49*shimmer+.3*beam)
-   g.fillStyle=p.glint>.51?'#fff1b7':'#ffb343'
+   x=cx+size*(x+p.vx*scatter)
+   y=cy+size*(y+p.vy*scatter+(mode===2?.55:.34)*scatter**2)
+   const beam=mode===0&&t<1.55?Math.sin(u*Math.PI):Math.exp(-((p.x-sweep)**2)*260)
+   const r=k*(.52+.48*shimmer+.33*beam)
+   g.fillStyle=p.glint>.54?hot:edge
    g.globalAlpha=alpha*(.55+.45*shimmer)
    g.fillRect(x-r,y-r,r*2,r*2)
-   if(p.glint>.73)light(x,y,k*(8+5*shimmer),0,alpha*(.32+.37*shimmer+.31*beam))
+   if(p.glint>.74)light(x,y,k*(8+6*shimmer),hue,alpha*(.32+.36*shimmer+.32*beam))
    if(p.glint>.982&&shimmer>.64){
     const d=k*(shimmer-.64)*(19+beam*24)
     g.fillStyle='#fffde1';g.globalAlpha=alpha*.93
     g.fillRect(x-d,y-.46*k,d*2,.92*k);g.fillRect(x-.46*k,y-d,.92*k,d*2)
+   }
+  }
+  if(mode===0){
+   for(let row=0;row<2;row++){
+    const q=(t-.15-.43*row)/.86
+    if(q<0||q>1)continue
+    const x=cx+size*(q-.48)/(row?1:1.42)
+    const y=cy+size*((row?.149:-.143)+.019*Math.sin(q*16))
+    light(x,y,size*.118,0,Math.sin(q*Math.PI))
+    light(x,y,size*.048,1,Math.sin(q*Math.PI))
    }
   }
  }
@@ -402,7 +475,7 @@ class FireworkShow{
     }
    }
   }
-  this.script(t%(this.period*5)-this.period,light)
+  this.script(t%this.period-this.letterStart,Math.floor(t/this.period)%5,light)
   // Only the sky is illuminated. Follow the live 3D roofline through zoom
   // and rotation rather than drawing launch trails over the clock or facade.
   if(tower?.unit){
