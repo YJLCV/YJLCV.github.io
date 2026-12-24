@@ -33,11 +33,13 @@ function help(){
  guide.innerHTML='Tap the '+txt+' <i></i> Drag to rotate'
 }
 async function transform(to){
+ if(trace.active)return
  if(to===scene.dest)return
  if(to&&!scene.map){
   guide.textContent='Gathering stars…'
   if(!await land()){guide.textContent='Couldn’t load the globe. Tap to retry.';return}
  }
+ if(trace.active)return
  scene.dest=to
  scene.heading=0;scene.v=0;palmX=null
  scene.spark(scene.cx,scene.cy,.89,120)
@@ -101,7 +103,7 @@ function controls(active){
  preview.hidden=!active
  handBtn.classList.toggle('active',active)
  $('scene').classList.toggle('live',active)
- handBtn.querySelector('span').textContent=active?'Stop camera':'Use hand gestures'
+ handBtn.querySelector('span').textContent=active?'Stop camera':'Trace a Christmas tree'
  if(!active){help();badge.textContent='';lastResult=null;videoRect=null;preview.width=1;preview.height=1;old=origin=aim=null;mg.clearRect(0,0,72,60)}
  else{
   badge.textContent=readyLabel
@@ -117,6 +119,7 @@ function cameraFit(){
  preview.width=W*d;preview.height=H*d
  preview.getContext('2d').setTransform(d,0,0,d,0,0)
  videoRect={x:(W-w)/2,y:(H-h)/2,w,h}
+ if(trace.drawing)trace.frameCamera()
 }
 addEventListener('resize',cameraFit)
 video.addEventListener('resize',cameraFit)
@@ -136,11 +139,12 @@ function hide(){
 function dismiss(){stop();hide()}
 function dialog(){
  overlay.hidden=false;$('scene').setAttribute('inert','')
- statusLine.textContent='';start.disabled=false;start.textContent='Enable camera'
+ statusLine.textContent='';start.disabled=false;start.textContent='Trace with camera'
  $('moves').hidden=false;$('privacy').hidden=false;start.hidden=false
  start.focus({preventScroll:true})
 }
 function problem(text,retry=true){
+ if(trace.active){trace.manual();return}
  stop();dialog()
  $('moves').hidden=true;$('privacy').hidden=true
  statusLine.textContent=text
@@ -153,9 +157,10 @@ handBtn.onclick=()=>{
   if(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&!cameraModel)detector().catch(()=>{})
  }
 }
-$('touch').onclick=$('back').onclick=dismiss
+$('back').onclick=dismiss
+$('touch').onclick=()=>{dismiss();play();trace.begin(false)}
 overlay.onclick=e=>{if(e.target===overlay)dismiss()}
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!overlay.hidden)dismiss();else if(tracking)stop()}})
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!overlay.hidden)dismiss();else if(trace.active)trace.close();else if(tracking)stop()}})
 const noCamera='Camera access is unavailable here. Open this link in Safari or Chrome, or use touch.'
 function label(t){readyLabel=t;if(tracking)badge.textContent=t}
 async function unpack(bytes){
@@ -217,8 +222,8 @@ start.onclick=async()=>{
   if(id!==attempt)return
   if(input.getVideoTracks()[0].readyState==='ended')throw Error()
   input.getVideoTracks()[0].onended=()=>{if(id===attempt)problem(noCamera)}
-  clearTimeout(cameraWatch);hide();controls(true)
-  detector().catch(()=>{if(id===attempt)label('Motion mode')})
+  clearTimeout(cameraWatch);hide();controls(true);trace.begin(true)
+  detector().catch(()=>{if(id===attempt)trace.unavailable()})
  }catch(e){
   if(id!==attempt)return
   if(e.name==='NotAllowedError')problem('Camera access is off. Allow it in your browser settings, or use touch.')
@@ -255,7 +260,7 @@ function paintCamera(p,point,now){
   }
   for(let i=0;i<coords.length;i++){g.beginPath();g.arc(...coords[i],i%4===0?4:2.4,0,Math.PI*2);g.fill()}
   point=[1-p[8].x,p[8].y]
-  if(latestPose&&Number(latestPose==='open')!==scene.dest){
+  if(!trace.active&&latestPose&&Number(latestPose==='open')!==scene.dest){
    g.lineWidth=3.5;g.beginPath();g.arc(...coords[9],26,-Math.PI/2,Math.PI*2*Math.min(1,(now-since)/270)-Math.PI/2);g.stroke()
   }
  }
@@ -296,17 +301,25 @@ function sense(timestamp){
  if(!tracking||video.readyState<2||timestamp-lastFrame<41||video.currentTime===previousVideoTime)return
  lastFrame=timestamp;previousVideoTime=video.currentTime
  if(!videoRect)cameraFit()
+ if(trace.drawing&&!cameraModel){
+  paintCamera(null,null,timestamp)
+  return
+ }
  if(!cameraModel){
   const pt=followMovement(timestamp)
   say(scene.dest?'Wave left to bring back the tree':'Wave right to reveal the Earth')
   paintCamera(null,pt,timestamp);return
  }
- if(timestamp-detectedAt<83){paintCamera(lastResult,null,timestamp);return}
+ if(timestamp-detectedAt<(trace.drawing?50:83)){paintCamera(lastResult,null,timestamp);return}
  detectedAt=timestamp
  let p
- try{p=cameraModel.detectForVideo(video,timestamp).landmarks[0]}catch{cameraModel=null;label('Motion mode');return}
+ try{p=cameraModel.detectForVideo(video,timestamp).landmarks[0]}catch{cameraModel=null;label('Motion mode');if(trace.drawing)trace.unavailable();return}
  lastResult=p
  paintCamera(p,null,timestamp)
+ if(trace.drawing){
+  if(p)trace.finger(p[8],timestamp)
+  return
+ }
  if(!p){
   latestPose=''
   if(timestamp-lastSeen>450){palmX=null;say('Raise one hand in front of you');label('Looking for a hand')}
@@ -330,20 +343,21 @@ function sense(timestamp){
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
+  if(trace.active)trace.close()
   if(tracking||!overlay.hidden)dismiss()
   music.pause()
  }
 })
-window.addEventListener('pagehide',()=>{stop();music.pause()})
+window.addEventListener('pagehide',()=>{if(trace.active)trace.close();stop();music.pause()})
 function frame(now){
 
  if(!document.hidden){
   if(tracking)sense(now)
-  if(now-lastDraw>=(reduce&&!pressed&&!tracking&&scene.k===scene.dest?110:tracking?30:19)){
+  if(trace.active)trace.render(now)
+  if(!trace.drawing&&now-lastDraw>=(reduce&&!pressed&&!tracking&&scene.k===scene.dest?110:tracking?30:19)){
    scene.draw(Math.min(.1,(now-lastDraw)/1000)*(reduce&&!pressed&&!tracking&&scene.k===scene.dest?.18:1))
    lastDraw=now
   }
  }
  requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)

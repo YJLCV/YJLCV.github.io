@@ -60,3 +60,39 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 .live #hands{height:42px;font-size:14px}
 .live #turn{bottom:21%}
 @media(max-height:570px){.live header .name{display:none}.live #signal{font-size:10px}.live footer{gap:3px}.live #guide{font-size:14px}}
+
+/* Guided tracing and the closing greeting */
+#challenge{position:absolute;inset:0;touch-action:none}
+#lights{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#leave{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;width:44px;height:44px;font:30px Georgia;color:var(--gold)}
+.tracing header,.tracing footer,.tracing #turn,.celebrating footer,.celebrating #turn{visibility:hidden}
+.tracing #night{opacity:.66}
+.tracing #handview{mix-blend-mode:screen;opacity:.85}
+.tracing #sound,.celebrating #sound{z-index:3}
+#lesson,#steps,#finale{position:absolute;left:0;width:100%;pointer-events:none;text-shadow:0 1px 5px #000}
+#lesson{top:max(6vh,calc(env(safe-area-inset-top) + 26px))}
+#lesson h2{font-size:clamp(36px,min(12vw,7.5vh),72px);margin:1.3vh auto}
+#hint{min-height:2.8em;font-size:clamp(15px,min(4.2vw,2.5vh),20px);padding:0 18px;line-height:1.4;text-wrap:balance;color:#fffaef}
+#steps,#finale{bottom:max(4.5vh,calc(env(safe-area-inset-bottom) + 8px));display:grid;justify-items:center;gap:12px}
+#meterText{font:italic clamp(20px,3vh,30px)/1.15 Christmas,serif;color:#ffe6b3}
+#meter{display:block;width:min(58vw,260px);height:3px;border:0;border-radius:6px;overflow:hidden;background:#ffeac42e;appearance:none;accent-color:#fbd188}
+#meter::-webkit-progress-bar{background:transparent}
+#meter::-webkit-progress-value{background:#fbd188;transition:width .18s}
+#choice{margin-top:5px;display:flex;gap:8px}
+#choice button,#finale button{height:44px;padding:0 20px;border-radius:40px;border:1px solid #efd6a964;font-size:14px;background:#061315bc;pointer-events:auto}
+#choice #free,#finale #return{border-color:transparent;color:var(--gold);background:none}
+#finale{display:block}
+#finale p{font:clamp(22px,3.8vh,38px) Christmas,serif;color:#ffeed2;margin-bottom:2vh}
+#finale em{color:#f3c98c}
+.celebrating header,.celebrating #finale{animation:arrive 1.2s ease both}
+.celebrating #finale{animation-delay:.45s}
+.celebrating #lights{pointer-events:none}
+.celebrating #message{max-width:96vw;margin:auto;text-wrap:balance}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-height:620px){
+ #lesson{top:3vh}#lesson .name{display:none}#lesson h2{font-size:7vh;margin:0 0 1vh}
+ #hint{min-height:1.4em}#steps,#finale{bottom:2vh;gap:6px}#choice{margin:0}
+ #choice button,#finale button{height:39px}#meterText{font-size:18px}
+ #finale p{margin-bottom:1vh}
+}
+@media(prefers-reduced-motion:reduce){.celebrating header,.celebrating #finale{animation:none}}
