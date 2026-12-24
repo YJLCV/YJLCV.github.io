@@ -7,58 +7,49 @@ function pinchDemo(ctx,cx,cy,height,time,dashed){
  const mirror=!reduce&&Math.floor(cycle)%2?-1:1
  const ease=v=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,v)))
  const pinch=ease((t-.17)/.32)-ease((t-.7)/.25)
- const tx=26+64*pinch,ty=68-29*pinch
- const ix=105-45*pinch,iy=29+18*pinch
+ const tx=124-59*pinch,ty=76-38*pinch
+ const ix=43+57*pinch,iy=36+12*pinch
  ctx.save()
  if(!reduce)ctx.globalAlpha*=ease(Math.min(t,1-t)/.065)
  ctx.translate(cx,cy);ctx.scale(mirror*height/188,height/188);ctx.translate(-82,-94)
  ctx.lineJoin='round';ctx.lineCap='round'
- ctx.strokeStyle='#ffebbd';ctx.lineWidth=dashed?2.15:2.45
- if(dashed)ctx.setLineDash([4.2,4.6])
- const palm=new Path2D()
- palm.moveTo(57,172)
- palm.bezierCurveTo(57,151,38,151,32,119)
- // The thumb swings behind the index. Stencil the front finger so that
- // its contour stays clear where the two silhouettes cross.
- palm.bezierCurveTo(29+5*pinch,103,tx-10-2*pinch,ty+19,tx-11,ty+4-6*pinch)
- palm.bezierCurveTo(tx-13+4*pinch,ty-11,tx+7,ty-15,tx+10,ty-2)
- palm.bezierCurveTo(tx+13,ty+11,54+13*pinch,103,62+15*pinch,96)
- const front=new Path2D()
- front.moveTo(62+15*pinch,96)
- const drawFront=front=>{
-  front.bezierCurveTo(72+16*pinch,87-16*pinch,ix-16+26*pinch,iy+28,ix-10+4*pinch,iy+9)
-  front.bezierCurveTo(ix-15,iy-5,ix+1,iy-16,ix+10,iy-7)
-  front.bezierCurveTo(ix+20,iy+8-9*pinch,114,51+14*pinch,113,79)
-  front.bezierCurveTo(124,74,132,80,131,93)
-  front.bezierCurveTo(144,91,151,99,147,114)
-  front.bezierCurveTo(143,145,121,147,121,172)
- }
- drawFront(front)
- ctx.fillStyle=dashed?'rgba(24,34,34,.47)':'rgba(240,180,91,.07)'
- const mask=new Path2D(front)
- mask.lineTo(86,172);mask.lineTo(67,112);mask.closePath();mask.rect(-30,-30,220,260)
- ctx.save();ctx.clip(mask,'evenodd');ctx.stroke(palm);ctx.restore()
- if(pinch>.79)ctx.setLineDash([])
- ctx.stroke(front)
- if(dashed)ctx.setLineDash([4.2,4.6])
- const fill=new Path2D(palm)
- drawFront(fill);fill.closePath()
- ctx.fill(fill)
-
- const folds=new Path2D('M113 79 C111 66 95 65 92 78 L84 102 C80 116 99 121 104 107 L113 79 M131 93 L123 116 C118 129 100 122 104 107 M146 117 L140 126 C135 138 117 129 123 116 M59 104 Q70 109 73 123 M45 125 Q47 133 53 137')
- ctx.stroke(folds)
+ ctx.lineWidth=2.15
+ // View from the camera. Paint thumb pad first, then knuckles, and
+ // finally the nail side of the index as an opaque foreground layer.
+ const thumb=new Path2D()
+ thumb.moveTo(64,115)
+ thumb.bezierCurveTo(74,88,tx-17,ty+24,tx-14,ty)
+ thumb.bezierCurveTo(tx-12,ty-20,tx+13,ty-19,tx+14,ty)
+ thumb.quadraticCurveTo(tx+19,ty+28,109,124)
+ ctx.fillStyle='#63452c';ctx.strokeStyle='#ffd28a'
+ ctx.fill(thumb);ctx.stroke(thumb)
+ tipLamp(ctx,tx,ty,'#ffb34e',.92)
+ const hand=new Path2D('M50 173 Q48 157 38 144 Q18 118 39 92 L85 89 Q104 71 116 91 Q132 89 134 106 Q148 111 139 130 Q134 141 123 152 L119 173')
+ ctx.fillStyle='#192e2d';ctx.strokeStyle='#ffebbd'
+ ctx.fill(hand);if(dashed)ctx.setLineDash([4,4]);ctx.stroke(hand)
+ ctx.stroke(new Path2D('M116 91 L95 114 M134 106 L116 126 M139 130 L131 138'))
  ctx.setLineDash([])
- if(pinch<.87){
-  // A moving pair of inward chevrons indicates the two fingertips.
-  const swing=(t*4)%1
-  pinchArrows(ctx,tx,ty,ix,iy,reduce?.6:swing,1)
- }
- tipLamp(ctx,tx,ty,'#ffb34e',1)
- tipLamp(ctx,ix,iy,'#90f2e2',1)
+ const index=new Path2D()
+ index.moveTo(32,124)
+ index.bezierCurveTo(22,103,ix-11-30*pinch,iy+27,ix-13+4*pinch,iy-6*pinch)
+ index.bezierCurveTo(ix-11,iy-18,ix+12,iy-17,ix+14,iy)
+ index.bezierCurveTo(ix+16,iy+13,83,91,68,108)
+ ctx.save()
+ ctx.shadowColor='#041817';ctx.shadowBlur=7;ctx.shadowOffsetY=4
+ const tint=ctx.createLinearGradient(56,115,ix,iy)
+ tint.addColorStop(0,'#192e2d');tint.addColorStop(1,'#37776f')
+ ctx.fillStyle=tint;ctx.fill(index);ctx.restore()
+ ctx.strokeStyle='#a0f2de';ctx.lineWidth=2.65;ctx.stroke(index)
+ ctx.save();ctx.translate(ix,iy);ctx.rotate(.92*pinch)
+ ctx.lineWidth=1.4
+ ctx.stroke(new Path2D('M-8 6 Q-9 -9 0 -9 Q9 -9 8 6 Q0 11 -8 6 M-9 22 Q0 26 9 22'))
+ ctx.restore()
+ tipLamp(ctx,ix,iy,'#90f2e2',.72)
+ if(pinch<.7)pinchArrows(ctx,tx,ty,ix,iy,(t*4)%1,1)
  if(pinch>.78){
   const glow=(pinch-.78)/.22
   ctx.globalAlpha=glow
-  ctx.translate(73,19);ctx.scale(glow,glow)
+  ctx.translate(82,15);ctx.scale(glow,glow)
   ctx.fillStyle='#ff9982'
   ctx.fill(new Path2D('M0 9 C-25 -6 -9 -15 0 -6 C9 -15 25 -6 0 9'))
  }

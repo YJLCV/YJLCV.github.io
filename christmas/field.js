@@ -35,7 +35,7 @@ class Field{
   this.rad=Math.min(w*.43,ht*.484)
   this.sp=Math.max(.6,Math.min(1.55,ht/435))
   this.scale=Math.min(dp,1090/ht)
-  this.lw=this.layer.width=Math.floor(Math.min(w,ht*1.65)*this.scale)
+  this.lw=this.layer.width=Math.floor(Math.min(w,ht*(this.tower?3.2:1.65))*this.scale)
   this.lh=this.layer.height=Math.floor(ht*1.34*this.scale)
   this.halo.width=Math.ceil(this.lw/18);this.halo.height=Math.ceil(this.lh/18)
   this.bitmap=this.l.createImageData(this.lw,this.lh)
@@ -115,7 +115,8 @@ class Field{
   this.atmosphere(t,k)
   const ca=Math.cos(this.spin),sa=Math.sin(this.spin)
   if(!this.dragging)this.yaw+=this.v*dt*.7
-  const theta=this.yaw+Math.sin(t*.265)*(.15),C=Math.cos(theta),S=Math.sin(theta)
+  const drift=this.viewer?.step(elapsed)??Math.sin(t*.265)*.15
+  const theta=this.yaw+drift,C=Math.cos(theta),S=Math.sin(theta)
   if(k>0)this.tower.view(theta,this)
   const unit=this.tower?.unit,towerY=this.tower?.y
   if(k>.25){

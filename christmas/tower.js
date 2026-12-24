@@ -32,7 +32,7 @@ class Tower{
  // Orthographic projection of the same mesh is used as a hidden-surface mask.
  view(angle,field){
   const C=this.C=Math.cos(angle),S=this.S=Math.sin(angle)
-  const tilt=this.tilt=.066
+  const tilt=this.tilt=field.viewer?.tilt??.066
   const mid=this.mid=18.5
   const a=this.projected,v=this.vertices,tri=this.faces,z=this.depth
   let radius=0
@@ -43,6 +43,7 @@ class Tower{
   }
   this.unit=Math.min(field.w*.455/radius,field.ht/55)*(1-.09*field.party)
   this.y=field.cy+field.ht*(.016+field.party*.215)
+  field.viewer?.frame(this,this.unit)
   z.fill(-100);this.light.fill(0)
   const tex=this.tex,uv=this.uv,L=this.light
   for(let i=0;i<tri.length;i+=3){

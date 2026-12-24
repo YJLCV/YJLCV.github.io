@@ -121,3 +121,26 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
 #intro svg{width:24px}
 #intro[hidden],.camera #intro,.celebrating #intro,.revealing #intro{display:none}
 @media(max-width:600px){#intro{top:max(4px,env(safe-area-inset-top));left:6px}}
+
+/* View controls share the upper margin with the sound and return buttons. */
+.explore.celebrating #turn{visibility:visible}
+#model-tools{position:absolute;top:max(.8vh,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;border-radius:24px;border:1px solid #e7c4925e;background:#071312c9;color:#f1cf95}
+#model-tools button{display:grid;place-items:center;width:44px;height:40px;border-radius:50%}
+#model-tools button:disabled{opacity:.33;cursor:default}
+#model-tools button:not(:disabled):is(:hover,:active){background:#f6d39319;color:#fff3dc}
+#model-tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.model-hint{display:block;font-size:13px;letter-spacing:.035em;color:#e5dbc8;margin-bottom:1.4vh}
+.model-hint i{display:inline-block;border-radius:50%;width:3px;height:3px;background:var(--gold);margin:0 6px;vertical-align:middle}
+.explore #guide{letter-spacing:.01em;font-size:clamp(11px,3.2vw,13px)}
+.explore #guide i{margin:0 5px}
+@media(max-aspect-ratio:1/1) and (max-height:720px){
+ .explore header{top:max(51px,calc(env(safe-area-inset-top) + 46px))}
+}
+@media(min-aspect-ratio:1/1){
+ #model-tools{top:50%;right:max(8px,env(safe-area-inset-right));left:auto;transform:translateY(-50%);flex-direction:column-reverse}
+ #model-tools button{width:40px;height:42px}
+}
+@media(max-height:500px){
+ .model-hint{margin-bottom:4px;font-size:12px}
+ #finale p{font-size:18px}
+}
