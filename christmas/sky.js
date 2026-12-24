@@ -1,4 +1,28 @@
 'use strict'
+// Sample the lettering once. Each point has its own path into the script
+// and its own velocity as the burst breaks apart. The stencil is typeset
+// in Great Vibes by the Great Vibes Project (SIL OFL).
+const skyScript=new Image()
+const lettering=[]
+skyScript.onload=()=>{
+ const canvas=document.createElement('canvas')
+ canvas.width=380;canvas.height=220
+ const ctx=canvas.getContext('2d')
+ ctx.drawImage(skyScript,0,0,380,220)
+ const rgba=ctx.getImageData(0,0,380,220).data
+ for(let y=1;y<220;y+=2)for(let x=1;x<380;x+=2){
+  const i=4*(y*380+x)
+  if(Math.max(rgba[i+3],rgba[i-1],rgba[i-1517])<68)continue
+  const a=Math.random()*Math.PI*2,v=.045+.29*Math.random()**2
+  lettering.push({
+   x:(x+Math.random()-.5)/380-.5,y:(y+Math.random()-.5-110)/380,
+   vx:Math.cos(a)*v,vy:Math.sin(a)*v,
+   phase:a,delay:Math.random()*.23,glint:Math.random()
+  })
+ }
+}
+skyScript.src='noel.png?v=script23'
+
 // A rolling score: schedule only nearby cues, even after a long background pause.
 class FireworkShow{
  constructor(){
@@ -101,6 +125,18 @@ class FireworkShow{
   // Outriders echo the main shell in a softer, contrasting colour.
   const offset=(Math.random()-.5)*.07
   const size=.337+Math.random()*.035
+  if(n%5===1&&lettering.length){
+   // A quiet centre for the gold script, bracketed by coloured bursts.
+   pair(.14,.31,.5,.18,b,'palm')
+   fire(.49,0,.46,.21,0,'bloom')
+   pair(1.13,.394,.275,.117,a,'bloom')
+   pair(1.53,.39,.3,.068,c,'ring')
+   pair(2.28,.38,.84,.102,0,'willow')
+   pair(2.76,.37,.279,.1,c,'flash')
+   pair(3.25,.399,.28,.121,b,'dahlia')
+   fan(4.08,0,1)
+   return
+  }
   switch(n%8){
    case 0:
     fire(.36,0,.43,size,a,'bloom',n!==0)
@@ -191,6 +227,40 @@ class FireworkShow{
   for(const side of [-1,1])this.shell(t+.06,side*.304,.69,.21,colors[0],'comet',false)
   this.shell(t+.39,0,.414,.31,colors[1],'palm',false)
   this.shell(t+.54,0,.414,.185,colors[2],'ring',false)
+ }
+ script(t,light){
+  if(t<.64||t>4.64||!lettering.length)return
+  const size=Math.min(this.radius*.9,this.span*.78)
+  const k=size/380,cx=scene.cx,cy=this.top+this.height*.448
+  const fade=Math.max(0,Math.min(1,(t-1.47)*3,(3.64-t)*3))
+  if(fade>0){
+   g.globalAlpha=.53*fade
+   g.drawImage(skyScript,cx-size/2,cy-110*k,size,k*220)
+  }
+  if(reduce)return
+  const sweep=(t-1.67)*.74-.55
+  for(const p of lettering){
+   const u=Math.max(0,Math.min(1,(t-.65-p.delay-p.y*.39)/.89))
+   if(!u)continue
+   const scatter=Math.max(0,(t-3.22-p.delay)*1.02)
+   const alpha=Math.min(u*2,1,1-scatter)
+   if(alpha<=0)continue
+   const loose=(1-u)**2
+   const shimmer=.5+.5*Math.cos(t*7+p.phase*11)
+   const x=cx+size*(p.x*(1-loose)+p.vx*(scatter+loose*u*2))
+   const y=cy+size*(p.y*(1-loose)+p.vy*(scatter+loose*u*2)+.37*scatter**2)
+   const beam=Math.exp(-((p.x-sweep)**2)*260)
+   const r=k*(.5+.49*shimmer+.3*beam)
+   g.fillStyle=p.glint>.51?'#fff1b7':'#ffb343'
+   g.globalAlpha=alpha*(.55+.45*shimmer)
+   g.fillRect(x-r,y-r,r*2,r*2)
+   if(p.glint>.73)light(x,y,k*(8+5*shimmer),0,alpha*(.32+.37*shimmer+.31*beam))
+   if(p.glint>.982&&shimmer>.64){
+    const d=k*(shimmer-.64)*(19+beam*24)
+    g.fillStyle='#fffde1';g.globalAlpha=alpha*.93
+    g.fillRect(x-d,y-.46*k,d*2,.92*k);g.fillRect(x-.46*k,y-d,.92*k,d*2)
+   }
+  }
  }
  draw(t){
   const {w,h,cx,ht,tower}=scene,top=this.top,D=this.span,B=this.height,R=this.radius
@@ -332,6 +402,7 @@ class FireworkShow{
     }
    }
   }
+  this.script(t%(this.period*5)-this.period,light)
   // Only the sky is illuminated. Follow the live 3D roofline through zoom
   // and rotation rather than drawing launch trails over the clock or facade.
   if(tower?.unit){
