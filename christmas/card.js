@@ -171,7 +171,8 @@ function stop(){
  if(stream)for(const t of stream.getTracks())t.stop()
  stream=null;video.pause();video.srcObject=null;preview.hidden=true
  tracking=false;frameHand=null;previousVideoTime=-1
- zoom=false;misses=seenAt=crossedAt=matches=0
+ zoom=false;misses=seenAt=crossedAt=matches=lastNear=0
+ nearHeart.clear()
  crop.getContext('2d').clearRect(0,0,384,384)
  preview.getContext('2d').clearRect(0,0,preview.width,preview.height)
 }
@@ -230,8 +231,8 @@ start.onclick=async()=>{
   clearTimeout(cameraWatch);hide();show('camera')
   tracking=true;preview.hidden=false;started=performance.now()
   prepare()
-  $('hint').textContent='Raise one hand in the frame.'
-  $('meterText').textContent='Follow the glowing dots.'
+  $('hint').textContent='Raise either hand in the frame.'
+  $('meterText').textContent='Cross the tips as shown.'
   $('leave').focus({preventScroll:true})
   detector().catch(()=>{if(id===attempt)dialog(unavailable)})
  }catch{if(id===attempt)dialog(unavailable)}
@@ -269,25 +270,42 @@ function fingerHeart(hand,aspect){
  const d=(i,j)=>distance(i,j)/palm
  const axisX=dx(4,2)+dx(8,6),axisY=dy(4,2)+dy(8,6)
  const length=Math.hypot(axisX,axisY)
- if(length<.76*palm||d(0,8)<1.04||d(0,4)<.98||d(5,8)<.43)
+ if(length<.69*palm||d(0,8)<.98||d(0,4)<.93||d(5,8)<.39)
   return 'Lift your thumb and index finger.'
- if(d(4,8)>.63)return 'Bring the two glowing dots closer.'
+ if(d(4,8)>.65)return 'Bring the two glowing dots closer.'
  const across=(i,j)=>(dx(i,j)*axisY-dy(i,j)*axisX)/(length*palm)
  const base=.65*across(2,6)+.35*across(2,5)
  const sign=Math.sign(base),overlap=-sign*across(4,8)
  // Touching tips have no overlap. A heart requires both a change of
  // sides and two differently angled fingertips, not just a small gap.
- if(Math.abs(base)<.048||overlap<.032||overlap+sign*across(3,7)<.073)
+ if(Math.abs(base)<.04||overlap<.025||overlap+sign*across(3,7)<.064)
   return 'Cross the tips like the example.'
  if([12,16,20].filter(i=>d(i,0)>d(i-2,0)+.22).length>=2)
   return 'Relax your other fingers.'
  return ''
 }
-const confirmMs=220
+const confirmMs=145
+let lastNear=0
 function consume(hand,now){
- if(!hand&&seenAt&&now-seenAt<125)return
+ const aspect=video.videoWidth/video.videoHeight
+ let hint
+ if(hand){
+  hint=fingerHeart(hand,aspect)
+ }else{
+  // Only fall back when the model has no hand. Never override a
+  // tracked open hand, pinch or unfinished crossing.
+  if(now-lastNear<60)return
+  lastNear=now
+  hand=nearHeart.find(video)
+  if(!hand&&seenAt&&now-seenAt<125)return
+  hint=hand?'':now-started<4200?'Raise either hand in the frame.':'Move back a little to show your wrist.'
+ }
+ if(hand&&frameHand&&crossedAt){
+  // Don't combine separate glimpses from different hands or positions.
+  const jumped=[4,8].some(i=>Math.hypot((hand[i].x-frameHand[i].x)*aspect,hand[i].y-frameHand[i].y)>.14)
+  if(jumped)crossedAt=matches=0
+ }
  frameHand=hand
- const hint=hand?fingerHeart(hand,video.videoWidth/video.videoHeight):'Raise one hand in the frame.'
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text}
  if(hint){
   crossedAt=matches=0
@@ -300,7 +318,7 @@ function consume(hand,now){
  }
  seenAt=hand?now:0
  set($('hint'),hint||'Hold your finger heart…')
- set($('meterText'),!hand?'Follow the glowing dots.':hint?'Cross your thumb and index finger.':'Make a wish…')
+ set($('meterText'),!hand?'Cross the tips as shown.':hint?'Cross your thumb and index finger.':'Make a wish…')
 }
 function camera(now){
  if(!skyAt||now-skyAt>110){scene.atmosphere(scene.t+(now-started)/1000,0);skyAt=now}
