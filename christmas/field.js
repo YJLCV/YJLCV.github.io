@@ -105,7 +105,7 @@ class Field{
   let k=this.k*this.k*(3-2*this.k),explode=Math.sin(k*Math.PI),scatter=explode*explode
   this.v*=Math.exp(-4*dt)
   if(!this.dragging){
-   this.spin+=dt*(.246+this.v)
+   this.spin+=dt*(.165+this.v)
    this.heading+=dt*(this.v-this.heading*1.1)
   }
   this.atmosphere(t,k)
@@ -126,6 +126,7 @@ class Field{
     g.fillRect(x,y,(.48+1.84*c)*sp,.76*sp)
    }
   }
+  if(k<.6)this.fir.foliage(this,ca,sa,(1-k/.6)**2)
   const soil=ht*.358, pixels=this.bitmap.data
   pixels.fill(0)
   const sun=[],aa=Math.cos(t*1.9),bb=Math.sin(t*1.9)
@@ -138,8 +139,8 @@ class Field{
    const facing=Math.min(1,Math.max(0,.53+1.14*z/(py+.043)))
    let a=p[o+3]*(.57+1.21*tw)*(.23+.88*facing)
    let rr=1.14,gr=.61+.3*(1-c),bl=.22+.4*(1-c)
-   if(c<.36){rr=.11+c;gr=.81+.32*c;bl=.75+.76*c}
-   else if(c<.52){rr=.89;gr=.95;bl=.93}
+   if(c<.43){rr=.21+c;gr=.7+.19*c;bl=.28+.31*c}
+   else if(c<.64){rr=.89;gr=.95;bl=.93}
    if(opening<3.72){
     const j=i*5,s=Math.max(0,Math.min(1,(opening-flight[j])*flight[j+4]))
     if(s<1){

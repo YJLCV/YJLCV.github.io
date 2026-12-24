@@ -29,7 +29,23 @@ function play(){if(!silent&&music.paused)music.play().catch(syncMusic)}
 music.onpause=music.onplay=syncMusic
 music.volume=.56
 $('sound').onclick=()=>{silent=!music.paused;if(silent)music.pause();else play()}
-let buildingPromise,requested=false
+const unlockKey='christmas.finger-heart.v1'
+let unlocked=false,buildingPromise,requested=false,revealAt=0
+try{unlocked=localStorage.getItem(unlockKey)==='yes'}catch{}
+function updateAccess(){
+ root.classList.toggle('unlocked',unlocked)
+ $('watch').hidden=!unlocked
+ if(unlocked&&!scene.dest){
+  toggle.setAttribute('aria-label','Reveal the HKU Main Building')
+  guide.innerHTML='Tap to switch <i></i> Drag to rotate'
+ }
+}
+updateAccess()
+function unlock(){
+ unlocked=true
+ try{localStorage.setItem(unlockKey,'yes')}catch{}
+ updateAccess()
+}
 function loadBuilding(){
  if(!buildingPromise)buildingPromise=fetch('hku.bin?v=finger12').then(r=>{
   if(!r.ok)throw Error('Model unavailable')
@@ -37,27 +53,35 @@ function loadBuilding(){
  }).then(raw=>{
   const tower=new Tower(raw)
   tower.bind(scene)
-  if(requested&&phase==='card')transform(1)
+  if(phase==='reveal'&&unlocked){
+   $('waiting').hidden=true
+   scene.dest=1
+  }else if(requested&&phase==='card')transform(1)
   return tower
  }).catch(err=>{buildingPromise=null;throw err})
  return buildingPromise
 }
 function prepare(){
  loadBuilding().catch(()=>{
-  if(requested){requested=false;guide.textContent='Tap to reload the building'}
+  if(phase==='reveal'){closeCard();guide.textContent='Tap to try again'}
+  else if(requested){requested=false;guide.textContent='Tap to reload the building'}
  })
 }
-prepare()
-function transform(to){
- if(phase!=='card')return
+if(unlocked)prepare()
+function transform(to,spark=true){
+ if(phase!=='card'||!overlay.hidden)return
+ if(!unlocked){
+  if(spark)scene.spark(scene.cx,scene.cy,.52,36)
+  return
+ }
  requested=!!to
  if(to&&!scene.tower){guide.textContent='Gathering stars…';prepare();return}
  scene.dest=to;scene.v=0
  $('building').hidden=!to
  if(to)scene.yaw=scene.tower.home
- scene.spark(scene.cx,scene.cy,.89,120)
+ if(spark)scene.spark(scene.cx,scene.cy,.89,120)
  toggle.setAttribute('aria-label',to?'Return to the tree':'Reveal the HKU Main Building')
- guide.innerHTML=to?'Tap to return <i></i> Drag to rotate':'Tap the tree <i></i> Drag to rotate'
+ guide.innerHTML=to?'Tap to return <i></i> Drag to rotate':'Tap to switch <i></i> Drag to rotate'
 }
 toggle.addEventListener('pointerdown',e=>{
  if(!e.isPrimary)return
@@ -153,6 +177,8 @@ function stop(){
 }
 function show(mode){
  phase=mode;panel.hidden=mode==='card'
+ root.classList.toggle('revealing',mode==='reveal')
+ $('waiting').hidden=mode!=='reveal'||!!scene.tower
  root.classList.toggle('camera',mode==='camera');root.classList.toggle('celebrating',mode==='party')
  $('lesson').hidden=$('steps').hidden=mode!=='camera'
  $('finale').hidden=mode!=='party'
@@ -162,8 +188,8 @@ function hide(){
  overlay.hidden=true;root.removeAttribute('inert')
 }
 function closeCard(){
- stop();hide();show('card');showSky=null;scene.party=0
- transform(scene.dest);handBtn.focus({preventScroll:true})
+ stop();hide();show('card');showSky=null;scene.party=0;revealAt=0
+ transform(scene.dest,false);handBtn.focus({preventScroll:true})
 }
 function dialog(msg=''){
  stop();show('card')
@@ -179,9 +205,12 @@ handBtn.onclick=()=>{
 }
 $('leave').onclick=$('return').onclick=$('back').onclick=closeCard
 overlay.onclick=e=>{if(e.target===overlay)closeCard()}
-$('touch').onclick=$('manual').onclick=$('replay').onclick=()=>{play();celebrate(performance.now())}
+$('watch').onclick=$('replay').onclick=()=>{
+ if(!unlocked||!overlay.hidden||!['card','party'].includes(phase))return
+ play();celebrate(performance.now())
+}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&(!overlay.hidden||phase!=='card'))closeCard()})
-const unavailable='Camera unavailable. Tap below to enjoy the fireworks.'
+const unavailable='Camera unavailable. Allow camera access in your browser and try again.'
 start.onclick=async()=>{
  if(start.disabled)return
  if(!navigator.mediaDevices?.getUserMedia)return dialog(unavailable)
@@ -200,6 +229,7 @@ start.onclick=async()=>{
   track.onended=()=>{if(id===attempt)dialog(unavailable)}
   clearTimeout(cameraWatch);hide();show('camera')
   tracking=true;preview.hidden=false;started=performance.now()
+  prepare()
   $('hint').textContent='Raise one hand in the frame.'
   $('meterText').textContent='Follow the glowing dots.'
   $('leave').focus({preventScroll:true})
@@ -264,7 +294,9 @@ function consume(hand,now){
  }else{
   if(!crossedAt||now-seenAt>200){crossedAt=now;matches=0}
   matches++
-  if(matches>=3&&now-crossedAt>=confirmMs){celebrate(now);return}
+  if(matches>=3&&now-crossedAt>=confirmMs&&phase==='camera'&&tracking&&stream?.active){
+   unlock();celebrate(now);return
+  }
  }
  seenAt=hand?now:0
  set($('hint'),hint||'Hold your finger heart…')
@@ -326,10 +358,20 @@ function drawExample(canvas,now){
  pinchDemo(ctx,canvas.width/2,canvas.height/2,canvas.height,now,false)
 }
 function celebrate(now){
- stop();hide();show('party');started=now
- scene.opening=5
+ if(!unlocked)return
+ const replay=phase==='party'
+ stop();hide();pressed=null;scene.dragging=false;scene.v=0
+ scene.opening=5;scene.yaw=scene.tower?.home??0
+ if(replay){fireworks(now);return}
+ requested=false;revealAt=0;showSky=null
+ show('reveal')
+ $('leave').focus({preventScroll:true})
  if(!scene.tower)prepare()
- scene.dest=1;scene.yaw=scene.tower?.home??0;scene.v=0;scene.dragging=false
+ else scene.dest=1
+}
+function fireworks(now){
+ if(!unlocked||!scene.tower||scene.k!==1)return
+ show('party');started=now
  $('replay').focus({preventScroll:true})
  showSky=new FireworkShow()
  showSky.layout()
@@ -344,6 +386,11 @@ function frame(now){
   else{
    if(phase==='party')scene.party=Math.min(1,(now-started)/840)
    scene.draw(Math.min(.1,(now-lastDraw)/1000)*(reduce&&!pressed&&scene.k===scene.dest?.13:1))
+   // Let the original building stand on its own before the first launch.
+   if(phase==='reveal'&&scene.tower&&scene.k===1){
+    if(!revealAt)revealAt=now
+    if(now-revealAt>=650)fireworks(now)
+   }
    if(phase==='party')showSky.draw((now-started)/1000)
   }
   lastDraw=now
