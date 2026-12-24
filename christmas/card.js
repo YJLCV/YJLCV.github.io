@@ -29,48 +29,34 @@ function play(){if(!silent&&music.paused)music.play().catch(syncMusic)}
 music.onpause=music.onplay=syncMusic
 music.volume=.56
 $('sound').onclick=()=>{silent=!music.paused;if(silent)music.pause();else play()}
-const models={},pick=$('building')
-let campus=new URLSearchParams(location.search).get('building')==='jct'?'jct':'hku',requested=false
-const campusLabel=()=>campus==='hku'?'HKU Main Building':'Jockey Club Tower'
-function loadBuilding(id){
- if(!models[id])models[id]=fetch(id+'.bin?v=campus11').then(r=>{
+let buildingPromise,requested=false
+function loadBuilding(){
+ if(!buildingPromise)buildingPromise=fetch('hku.bin?v=finger12').then(r=>{
   if(!r.ok)throw Error('Model unavailable')
   return r.arrayBuffer()
- }).then(raw=>new Tower(raw,id)).catch(err=>{delete models[id];throw err})
- return models[id]
-}
-function bindCampus(m){
- if(m.name!==campus)return
- m.bind(scene);pick.textContent=campusLabel();pick.setAttribute('aria-label',campusLabel()+'. Switch buildings')
- if(phase==='party'){scene.dest=1;return}
- if(requested&&phase==='card')transform(1)
+ }).then(raw=>{
+  const tower=new Tower(raw)
+  tower.bind(scene)
+  if(requested&&phase==='card')transform(1)
+  return tower
+ }).catch(err=>{buildingPromise=null;throw err})
+ return buildingPromise
 }
 function prepare(){
- loadBuilding(campus).then(bindCampus).catch(()=>{
+ loadBuilding().catch(()=>{
   if(requested){requested=false;guide.textContent='Tap to reload the building'}
  })
 }
 prepare()
-pick.onclick=async()=>{
- if(pick.disabled)return
- pick.disabled=true
- const next=campus==='hku'?'jct':'hku'
- pick.textContent='Gathering stars…'
- try{
-  const m=await loadBuilding(next)
-  if(!scene.dest||phase!=='card')return
-  campus=next;scene.k=.51;bindCampus(m)
- }catch{pick.textContent=campusLabel()}finally{pick.disabled=false}
-}
 function transform(to){
  if(phase!=='card')return
  requested=!!to
  if(to&&!scene.tower){guide.textContent='Gathering stars…';prepare();return}
  scene.dest=to;scene.v=0
- pick.hidden=!to;pick.textContent=campusLabel()
+ $('building').hidden=!to
  if(to)scene.yaw=scene.tower.home
  scene.spark(scene.cx,scene.cy,.89,120)
- toggle.setAttribute('aria-label',to?'Return to the tree':'Reveal the campus')
+ toggle.setAttribute('aria-label',to?'Return to the tree':'Reveal the HKU Main Building')
  guide.innerHTML=to?'Tap to return <i></i> Drag to rotate':'Tap the tree <i></i> Drag to rotate'
 }
 toggle.addEventListener('pointerdown',e=>{
@@ -146,7 +132,7 @@ async function detector(){
   files.wasmBinaryPath=url
   try{
    cameraModel=await HandLandmarker.createFromOptions(files,{
-   baseOptions:{modelAssetBuffer,delegate:'CPU'},runningMode:'VIDEO',numHands:2,
+   baseOptions:{modelAssetBuffer,delegate:'CPU'},runningMode:'VIDEO',numHands:1,
    minHandDetectionConfidence:.45,minHandPresenceConfidence:.42,minTrackingConfidence:.46})
    label('Gestures ready')
    return cameraModel
@@ -180,7 +166,8 @@ function dialog(msg=''){
  stop();show('card')
  root.setAttribute('inert','');overlay.hidden=false;start.disabled=false
  statusLine.textContent=msg;start.textContent=msg?'Try again':'Use camera'
- $('moves').hidden=$('example').hidden=!!msg
+ $('moves').hidden=!!msg
+ $('example').toggleAttribute('hidden',!!msg)
  start.focus({preventScroll:true})
 }
 handBtn.onclick=()=>{
@@ -210,118 +197,95 @@ start.onclick=async()=>{
   track.onended=()=>{if(id===attempt)dialog(unavailable)}
   clearTimeout(cameraWatch);hide();show('camera')
   tracking=true;preview.hidden=false;started=performance.now()
+  $('hint').textContent='Show one hand to the camera.'
+  $('meterText').textContent='Cross your thumb and index finger.'
   $('leave').focus({preventScroll:true})
   detector().catch(()=>{if(id===attempt)dialog(unavailable)})
  }catch{if(id===attempt)dialog(unavailable)}
 }
-// Evaluate the two pairs of tips in units of palm length. No handedness
-// labels are needed, so mirroring and swapped detector order are harmless.
+// Palm-relative distances work for either hand, even in a mirrored preview.
 function heartPose(hands,aspect){
- if(!hands.length)return 'Raise both hands.'
- if(hands.length<2)return 'Bring your other hand into view.'
- const [a,b]=hands
- const dist=(u,v)=>Math.hypot((u.x-v.x)*aspect,u.y-v.y)
- const palm=h=>Math.max(dist(h[0],h[9]),dist(h[5],h[17]))
- const scale=(palm(a)+palm(b))*.5
- const gap=i=>dist(a[i],b[i])/scale
- if(scale<.055||Math.min(palm(a),palm(b))<.53*scale)return 'Keep both hands side by side.'
- if(gap(8)>.75)return 'Bring your index fingertips together.'
- if(gap(4)>.82)return 'Now touch your thumbs below.'
- const height=(a[4].y+b[4].y-a[8].y-b[8].y)/2/scale
- const across=(a[4].x+b[4].x-a[8].x-b[8].x)*aspect/2/scale
- if(height<.4||Math.abs(across)>height*.98)return 'Keep your thumbs below your fingertips.'
- if(gap(0)<1.25||Math.max(gap(5),gap(6),gap(7))<1.02||gap(9)<1.22)
-  return 'Curve your fingers into a heart.'
- if(Math.min(...hands.map(h=>dist(h[4],h[8])/scale))<.34)return 'Leave a little space inside the heart.'
+ const p=hands[0]
+ if(!p)return 'Show one hand to the camera.'
+ const distance=(a,b)=>Math.hypot((p[a].x-p[b].x)*aspect,p[a].y-p[b].y)
+ const size=Math.max(distance(0,9),distance(5,17))
+ if(size<.068)return 'Move your hand a little closer.'
+ const d=(a,b)=>distance(a,b)/size
+ // The three curled fingertips fall back toward the wrist from the PIP joints.
+ const curled=[12,16,20].filter(i=>d(0,i)<d(0,i-2)+.05)
+ if(curled.length<2||[12,16,20].some(i=>d(0,i)>d(0,i-2)+.25))
+  return 'Curl your middle, ring and little fingers.'
+ // A fist also places the two tips close together. Both must project
+ // beyond the folded fingers and the index must reach past its knuckle.
+ if(d(0,8)<1.19||d(0,4)<1.13||d(5,8)<.5||d(8,10)<.26||d(0,8)<d(0,12)+.19)
+  return 'Lift your thumb and index finger.'
+ if(d(4,8)>.59||Math.min(d(3,8),d(4,7),d(3,7))>.44)
+  return 'Cross your thumb and index finger.'
  return ''
 }
-// Joined hands often become one detection. When one hand is already
-// curved, cover its side of the frame and look for the other hand again.
-const splitView=document.createElement('canvas')
-let lastSplit=-1000,splitIndex=0
-function readHands(source,now){
- const raw=cameraModel.detectForVideo(source,now).landmarks
- const w=source.videoWidth||source.width,h=source.videoHeight||source.height,ratio=w/h
- if(!raw.length||!heartPose(raw,ratio)||now-lastSplit<95)return raw
- const dist=(a,b)=>Math.hypot((a.x-b.x)*ratio,a.y-b.y)
- const half=raw.find(p=>{
-  const size=dist(p[0],p[9])
-  const dy=(p[4].y-p[8].y)/size
-  const dx=Math.abs(p[8].x-p[4].x)*ratio/size
-  const reach=Math.abs(p[0].x-(p[4].x+p[8].x)/2)*ratio/size
-  return size>.05&&dy>.37&&dy<2.15&&dx<.85&&reach>.78
- })
- if(!half)return raw
- lastSplit=now
- if(splitView.width!==w||splitView.height!==h){splitView.width=w;splitView.height=h}
- const ctx=splitView.getContext('2d')
- const mid=(half[8].x+half[4].x)*.5*w,edge=mid+(half[0].x*w>mid?1:-1)*w*[.012,.025,.004,.038][splitIndex++%4]
- ctx.drawImage(source,0,0,w,h)
- ctx.fillStyle='#88939e'
- if(half[0].x*w>mid)ctx.fillRect(edge,0,w,h)
- else ctx.fillRect(0,0,edge,h)
- const others=cameraModel.detectForVideo(splitView,now+1).landmarks
- ctx.clearRect(0,0,w,h)
- for(const b of others){
-  if((b[0].x*w-mid)*(half[0].x*w-mid)>=0)continue
-  if(!heartPose([half,b],ratio))return [half,b]
- }
- return raw
-}
+const holdTime=620
 function consume(hands,now){
- frameHands=hands
  const hint=heartPose(hands,video.videoWidth/video.videoHeight)
+ // A tracker can alternate between a valid pose and a missing hand.
+ // Keep the overlay steady through a short dropout, but only count hits.
+ if(!hands.length&&lastGood&&now-lastGood<=170)return
+ frameHands=hands
  if(!hint){
-  if(lastGood&&now-lastGood<370)held+=Math.min(220,now-lastGood)
-  else held=0
+  if(!lastGood||now-lastGood>290)held=0
+  else held+=Math.min(150,now-lastFrame)
   lastGood=now
- }else if(now-lastGood>290)held=lastGood=0
- $('hint').textContent=lastGood?'Hold your heart still…':hint
- $('meterText').textContent=lastGood?'Make a wish…':hands.length===2?'Join your fingertips and thumbs.':'Keep both hands in the frame.'
- if(held>=620)celebrate(now)
+ }else if(now-lastGood>170)held=lastGood=0
+ const set=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+ set($('hint'),lastGood?'Hold it there…':hint)
+ set($('meterText'),lastGood?'Make a wish…':!hands.length?'Either hand works.':hint.startsWith('Cross')?'Hold for fireworks.':'Cross your thumb and index finger.')
+ if(held>=holdTime)celebrate(now)
 }
 function camera(now){
  if(!skyAt||now-skyAt>110){scene.atmosphere(scene.t+(now-started)/1000,0);skyAt=now}
  if(!cameraModel){
-  $('hint').textContent=now-started>5200?'Still loading? Tap for fireworks below.':'Raise both hands while the camera gets ready.'
+  $('hint').textContent=now-started>5200?'Still loading? Tap for fireworks below.':'Show one hand to the camera.'
   $('meterText').textContent=loading
  }
  if(video.readyState<2)return
  if(cameraModel&&now-lastFrame>=56&&video.currentTime!==previousVideoTime){
-  previousVideoTime=video.currentTime;lastFrame=now
-  try{consume(readHands(video,now),now)}
+  previousVideoTime=video.currentTime
+  try{consume(cameraModel.detectForVideo(video,now).landmarks,now)}
   catch{cameraModel=null;dialog(unavailable);return}
+  lastFrame=now
   if(!tracking)return
  }
  const W=scene.w,H=scene.h,v=preview.getContext('2d')
- const scale=Math.min(W/video.videoWidth,.66*H/video.videoHeight)
- const w=scale*video.videoWidth,h=scale*video.videoHeight,x=(W-w)/2,y=(H-h)/2
+ const wide=W/H>=1.2
+ const top=wide?0:$('lesson').getBoundingClientRect().bottom+6
+ const bottom=wide?H:$('steps').getBoundingClientRect().top-6
+ const scale=Math.min((wide?.46:1)*W/video.videoWidth,(bottom-top)/video.videoHeight)
+ const w=scale*video.videoWidth,h=scale*video.videoHeight,x=(W-w)/2,y=(top+bottom-h)/2
  v.clearRect(0,0,W,H)
- v.save();v.translate(x+w,y);v.scale(-1,1);v.globalAlpha=.62;v.drawImage(video,0,0,w,h);v.restore()
+ v.save();v.translate(x+w,y);v.scale(-1,1);v.globalAlpha=.72;v.drawImage(video,0,0,w,h);v.restore()
  const mask=v.createLinearGradient(0,y,0,y+h)
- for(const [k,a] of [[0,0],[.12,1],[.88,1],[1,0]])mask.addColorStop(k,'rgba(0,0,0,'+a+')')
+ for(const [k,a] of [[0,0],[.1,1],[.9,1],[1,0]])mask.addColorStop(k,'rgba(0,0,0,'+a+')')
  v.globalCompositeOperation='destination-in';v.fillStyle=mask;v.fillRect(0,0,W,H);v.globalCompositeOperation='source-over'
  g.clearRect(0,0,W,H)
+ const hand=frameHands[0]
+ if(!hand)return
  const xy=p=>[x+(1-p.x)*w,y+p.y*h]
- for(const hand of frameHands){
-  for(const i of [4,8]){
-   const [a,b]=xy(hand[i])
-   g.drawImage(scene.flames[i===8?1:0],a-35,b-35,70,70)
-   g.strokeStyle=i===8?'#ffefd1':'#ffb269';g.lineWidth=1.6;g.beginPath();g.arc(a,b,9,0,tau);g.stroke()
-  }
- }
- if(lastGood&&frameHands.length===2){
-  const pts=frameHands.flatMap(p=>[xy(p[4]),xy(p[8])])
-  const av=i=>pts.reduce((a,v)=>a+v[i],0)/4
-  const r=Math.min(w,h)*.23
+ const [a,b]=xy(hand[4]),[c,d]=xy(hand[8])
+ if(lastGood){
+  const r=Math.min(48,Math.min(w,h)*.115),cx=(a+c)/2,cy=(b+d)/2
+  g.drawImage(scene.flames[0],cx-r,cy-r,2*r,2*r)
   g.strokeStyle='#ffe5a3';g.lineWidth=3;g.beginPath()
-  g.arc(av(0),av(1),r,-tau/4,tau*(held/620-.25));g.stroke()
-  g.drawImage(scene.flames[0],av(0)-r,av(1)-r,r*2,r*2)
- }else if(!frameHands.length){
-  const s=Math.min(w,h)*.23
-  g.strokeStyle='#fff0c49c';g.lineWidth=1.4;g.save();g.setLineDash([4,6]);g.beginPath()
-  for(let i=0;i<=100;i++){const [a,b]=heartPoint(i*tau/100);g.lineTo(W/2+s*a,H/2+s*b)}
-  g.stroke();g.restore()
+  g.arc(cx,cy,r,-tau/4,tau*(held/holdTime-.25));g.stroke()
+  g.beginPath()
+  for(let i=0;i<=60;i++){
+   const [dx,dy]=heartPoint(i*tau/60)
+   g.lineTo(cx+dx*r*.4,cy+dy*r*.4-r*.23)
+  }
+  g.fillStyle='#ff9686';g.fill()
+ }else{
+  for(const [u,t,color] of [[a,b,'#ffb269'],[c,d,'#ffefd1']]){
+   g.drawImage(scene.flames[0],u-26,t-26,52,52)
+   g.strokeStyle=color;g.lineWidth=1.6;g.beginPath();g.arc(u,t,8,0,tau);g.stroke()
+  }
  }
 }
 function heartPoint(t){
