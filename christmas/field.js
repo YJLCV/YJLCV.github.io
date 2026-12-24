@@ -86,7 +86,7 @@ class Field{
   a.addColorStop(0,'#092627');a.addColorStop(.51,'#041313');a.addColorStop(1,'#000000')
   g.fillStyle=a;g.fillRect(0,0,w,h)
   this.glow(cx,cy+ht*.22,ht*.88,0,.22*(1-k))
-  this.glow(cx,cy,ht*.9,2,.24*k)
+  this.glow(cx,cy+ht*.1,ht*.95,0,.14*k)
   for(let i=0;i<this.dust.length;i++){
    const [a,b,c,d,e]=this.dust[i]
    let x=a*w+Math.sin(t*.21+e*13)*8*sp,y=((b+t*(.003+.016*d))%1)*(h+44)-22
@@ -127,18 +127,26 @@ class Field{
   this.atmosphere(t,k)
   const ca=Math.cos(this.spin),sa=Math.sin(this.spin)
   if(!this.dragging)this.yaw+=this.v*dt*.7
-  const theta=this.yaw+Math.sin(t*.39)*.14,C=Math.cos(theta),S=Math.sin(theta)
-  const unit=Math.min(this.w/87,ht/69)*(1-this.party*.22)
-  const towerY=cy+ht*(.03+this.party*.19)
-  if(k>.45){
-   g.save();g.translate(cx,towerY+unit*27);g.scale(1,.115)
-   this.glow(0,0,unit*53,0,k*.72);g.restore()
-   this.tower.draw(g,t,theta,unit,cx,towerY,Math.min(1,(k-.45)*2.1))
+  const theta=this.yaw+Math.sin(t*.265)*.14,C=Math.cos(theta),S=Math.sin(theta)
+  const unit=Math.min(this.w/100,ht/72)*(1-.085*this.party)
+  const towerY=cy+ht*(.022+this.party*.211)
+  const ink=this.tower?.ink
+  if(k>.25){
+   const ground=towerY+unit*32
+   g.save();g.translate(cx,ground);g.scale(1,.09)
+   this.glow(0,0,unit*66,0,k*.48);this.glow(0,0,unit*30,1,k*.23);g.restore()
+   g.fillStyle='#ffcf82'
+   for(const [a,b,c,d] of this.specks){
+    const r=unit*(6+62*a*a),th=6.283*b+t*.048
+    const x=cx+Math.cos(th)*r,y=ground+Math.sin(th)*r*.095+(d-.5)*unit*3
+    g.globalAlpha=k*k*(1-a*a)*(.11+.45*c*c)*(.68+.32*Math.sin(2*t+b*6))
+    g.fillRect(x,y,(.48+1.84*c)*sp,.76*sp)
+   }
   }
   const soil=ht*.358, pixels=this.bitmap.data
   pixels.fill(0)
   const sun=[],aa=Math.cos(t*1.9),bb=Math.sin(t*1.9)
-  if(k<1)for(let i=0;i<this.N;i++){
+  for(let i=0;i<this.N;i++){
    let o=i*12,px=p[o],py=p[o+1],pz=p[o+2]
    let z=pz*ca-px*sa,u=px*ca+pz*sa
    let X=u*soil,Y=(py-.5)*ht+z*ht*.054
@@ -149,11 +157,15 @@ class Field{
    if(i%6===1){gr=.87;bl=.78;rr=.68}
    if(k>0){
     const z2=p[o+11]*C-p[o+9]*S
-    const x2=(p[o+9]*C+p[o+11]*S)*unit
-    const y2=(23-p[o+10]+z2*.19)*unit+towerY-cy
+    const focal=1/(1-z2/228)
+    const x2=(p[o+9]*C+p[o+11]*S)*unit*focal
+    const y2=(24-p[o+10]+z2*.185)*unit*focal+towerY-cy
     X+=(x2-X)*k;Y+=(y2-Y)*k
-    a+=((.41+.34*tw)*(1-k+.016)-a)*k
-    if(c<.38){rr+=k*(.44-rr);gr+=k*(.88-gr);bl+=k*(1-bl)}
+    const face=ink[i*3+2]*C-ink[i*3+1]*S
+    const direct=Math.max(0,face)
+    const light=ink[i*3]*(.048+.94*Math.sqrt(direct))*(.66+tw*.92)*(.94+z2*.009)
+    a+=(light-a)*k
+    rr+=(1.12-rr)*k;gr+=(.58+c*.34-gr)*k;bl+=(.21+c*c*.51-bl)*k
     if(scatter>0){
      X+=scatter*ht*(p[o+6]*aa-p[o+8]*bb)
      Y+=scatter*ht*p[o+7];a+=scatter*(.25+.22*tw-a)
@@ -171,7 +183,7 @@ class Field{
    pixels[l]+=rr*e;pixels[l+1]+=gr*e;pixels[l+2]+=bl*e;pixels[l+3]=255
    l+=4;e=fx*fy*gain
    pixels[l]+=rr*e;pixels[l+1]+=gr*e;pixels[l+2]+=bl*e;pixels[l+3]=255
-   if(i%64===1&&a>.095&&k<.99)sun.push(cx+X,cy+Y,tw,a,c)
+   if(i%56===1&&a>.095)sun.push(cx+X,cy+Y,tw,a,c)
   }
   this.l.putImageData(this.bitmap,0,0)
   this.b.clearRect(0,0,this.halo.width,this.halo.height)
@@ -179,14 +191,14 @@ class Field{
   const dx=cx-lw/(2*scale),dy=cy-lh/(2*scale)
   g.globalAlpha=1;g.drawImage(this.layer,dx,dy,lw/scale,lh/scale)
   g.globalAlpha=.42;g.drawImage(this.halo,dx,dy,lw/scale,lh/scale)
-  if(k<.99){
+  {
    for(let j=0;j<sun.length;j+=5){
     const x=sun[j],y=sun[j+1],tw=sun[j+2],v=sun[j+3],c=sun[j+4]
-    const power=(1-k)*Math.min(1,1.95*v)
+    const power=(1-.26*k)*Math.min(1,1.95*v)
     this.glow(x,y,(4+tw*11+c*8)*sp,c<.75?0:1,power)
     if(tw>.55)this.shine(x,y,(3+6*c)*sp,power*tw)
    }
-   this.thread(t,ca,sa,(1-k)**3)
+   if(k<.99)this.thread(t,ca,sa,(1-k)**3)
    const f=Math.max(0,1-3*k)
    this.glow(cx,this.top,.26*ht,0,.57*f)
    this.glow(cx,this.top,ht*.093,1,f)

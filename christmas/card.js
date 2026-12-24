@@ -4,7 +4,7 @@ const scene=new Field($('night')), overlay=$('overlay'), start=$('start'), statu
 const guide=$('guide'),music=$('song'),toggle=$('turn'),video=$('view'),preview=$('handview'),handBtn=$('hands')
 let silent=false, pressed=null,releaseTime=-1000,lastDraw=0,stream=null,tracking=false,cameraModel=null,attempt=0
 let cameraWatch,modelPromise,loading='',phase='card',frameHands=[],lastGood=0,held=0
-let lastFrame=0,previousVideoTime=-1,started=0,bursts=[],skyAt=0
+let lastFrame=0,previousVideoTime=-1,started=0,showSky=null,skyAt=0
 const root=$('scene'),panel=$('challenge'),lights=$('lights'),g=lights.getContext('2d')
 const tau=Math.PI*2
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -15,7 +15,7 @@ function fit(){
  const d=Math.min(2,devicePixelRatio||1,Math.sqrt(2600000/(W*H)))
  lights.width=W*d;lights.height=H*d;g.setTransform(d,0,0,d,0,0)
  preview.width=W*d;preview.height=H*d;preview.getContext('2d').setTransform(d,0,0,d,0,0)
- skyAt=0;scene.sparks.length=0
+ skyAt=0;scene.sparks.length=0;showSky?.layout()
 }
 fit()
 document.fonts?.ready.then(fit)
@@ -137,7 +137,7 @@ function hide(){
  overlay.hidden=true;root.removeAttribute('inert')
 }
 function closeCard(){
- stop();hide();show('card');bursts=[];scene.party=0
+ stop();hide();show('card');showSky=null;scene.party=0
  transform(scene.dest);handBtn.focus({preventScroll:true})
 }
 function dialog(msg=''){
@@ -295,59 +295,8 @@ function celebrate(now){
  stop();hide();show('party');started=now
  scene.dest=1;scene.yaw=.76;scene.v=0;scene.dragging=false
  $('replay').focus({preventScroll:true})
- const timing=[[.56,0,.27,4],[1.24,-.3,.16,0],[1.78,.31,.24,1],[2.16,-.14,.31,3],
- [2.84,.21,.098,2],[3.42,-.33,.25,1],[3.85,.34,.3,0],[4.25,0,.16,3],
- [5.15,-.29,.25,2],[5.18,.29,.25,2],[5.95,0,.21,4],[6.55,-.35,.38,0],[6.61,.35,.38,0]]
- bursts=timing.map(([delay,x,y,c])=>{
-  const n=c===4?164:96
-  const stars=Array.from({length:n},(_,i)=>{
-   const a=tau*i/n,r=Math.sqrt(1-Math.random()**2)*(.74+.3*Math.random())
-   const [u,v]=c===4?heartPoint(a):[r*Math.sin(a),r*Math.cos(a)]
-   return [u,v,1.4+Math.random()*.75,Math.random()*6]
-  })
-  return {delay,x,y,c,stars}
- })
-}
-function fireworks(now){
- const t=(now-started)/1000,W=scene.w,H=scene.h
- const top=document.querySelector('header').getBoundingClientRect().bottom
- const size=Math.min(W*.98,scene.ht*1.15)
- const gap=scene.cy+scene.ht*.108-top
- g.clearRect(0,0,W,H)
- g.save();g.globalCompositeOperation='lighter'
- g.lineCap='round';g.lineWidth=Math.min(2.5,Math.max(1.27,size/300))
- for(const b of bursts){
-  const dt=t-b.delay
-  if(dt<-.55||dt>2.2)continue
-  const x=W*.5+size*b.x,y=top+gap*(.16+b.y*1.45)
-  const color=[0,2,3,1,3][b.c],r=Math.min(size*.26,gap*.43)
-  if(reduce){g.globalAlpha=.73;g.drawImage(scene.flames[color],x-18,y-18,36,36);continue}
-  if(dt<0){
-   const rise=-dt/.55
-   for(let j=0;j<11;j++){
-    g.globalAlpha=1-j/11
-    const a=rise+.008*j
-    g.drawImage(scene.flames[color],x-b.x*a*size*.35-11,y+gap*.8*a**1.7-11,22,22)
-   }
-   continue
-  }
-  g.globalAlpha=Math.exp(-dt*6)
-  g.drawImage(scene.flames[color],x-r,y-r,r*2,r*2)
-  g.strokeStyle=['#ffd491','#85e5ee','#ff9c81','#fff1b3','#ffad88'][b.c]
-  const heart=b.c===4
-  const dist=u=>r*(1-Math.exp(-u*3))*(heart?1.09:1)
-  const trail=Math.max(0,dt-(heart?.045:.088)),r1=dist(dt),r0=dist(trail)
-  for(const [a,d,life,p] of b.stars){
-   if(dt>=life)continue
-   const gravity=(heart?.058:.24)*r
-   const X=x+a*r1,Y=y+d*r1+gravity*dt*dt
-   g.globalAlpha=Math.min(1,(life-dt)*1.7)*(.81+.19*Math.sin(dt*18+p))
-   g.beginPath();g.moveTo(x+a*r0,y+d*r0+gravity*trail*trail);g.lineTo(X,Y);g.stroke()
-   const q=(heart?8:5)+size*.006
-   g.drawImage(scene.flames[color],X-q,Y-q,2*q,2*q)
-  }
- }
- g.restore()
+ showSky=new FireworkShow()
+ showSky.layout()
 }
 function frame(now){
  if(!document.hidden&&now-lastDraw>=(phase==='camera'?30:reduce&&!pressed&&scene.k===scene.dest?90:21)){
@@ -355,7 +304,7 @@ function frame(now){
   else{
    if(phase==='party')scene.party=Math.min(1,(now-started)/840)
    scene.draw(Math.min(.1,(now-lastDraw)/1000)*(reduce&&!pressed&&scene.k===scene.dest?.13:1))
-   if(phase==='party')fireworks(now)
+   if(phase==='party')showSky.draw((now-started)/1000)
   }
   lastDraw=now
  }
