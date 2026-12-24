@@ -163,7 +163,7 @@ async function detector(){
   try{
    cameraModel=await HandLandmarker.createFromOptions(files,{
    baseOptions:{modelAssetBuffer,delegate:'CPU'},runningMode:'VIDEO',numHands:1,
-   minHandDetectionConfidence:.27,minHandPresenceConfidence:.25,minTrackingConfidence:.36})
+   minHandDetectionConfidence:.55,minHandPresenceConfidence:.6,minTrackingConfidence:.5})
    label('Gestures ready')
    return cameraModel
   }finally{URL.revokeObjectURL(url)}
@@ -177,8 +177,7 @@ function stop(){
  if(stream)for(const t of stream.getTracks())t.stop()
  stream=null;video.pause();video.srcObject=null;preview.hidden=true
  tracking=false;frameHand=null;previousVideoTime=-1
- zoom=false;misses=seenAt=crossedAt=matches=lastNear=0
- nearHeart.clear()
+ zoom=false;misses=seenAt=crossedAt=matches=0
  crop.getContext('2d').clearRect(0,0,384,384)
  preview.getContext('2d').clearRect(0,0,preview.width,preview.height)
 }
@@ -237,8 +236,8 @@ start.onclick=async()=>{
   clearTimeout(cameraWatch);hide();show('camera')
   tracking=true;preview.hidden=false;started=performance.now()
   prepare()
-  $('hint').textContent='Raise either hand in the frame.'
-  $('meterText').textContent='Cross the tips as shown.'
+  $('hint').textContent='Show one hand, including your wrist.'
+  $('meterText').textContent='Then cross the tips as shown.'
   $('leave').focus({preventScroll:true})
   detector().catch(()=>{if(id===attempt)dialog(unavailable)})
  }catch{if(id===attempt)dialog(unavailable)}
@@ -253,7 +252,12 @@ function readHand(now){
  const side=Math.min(width,height)*.8
  const left=(width-side)/2,top=(height-side)/2
  if(zoom)crop.getContext('2d').drawImage(video,left,top,side,side,0,0,384,384)
- let hand=cameraModel.detectForVideo(zoom?crop:video,now).landmarks[0]
+ const source=zoom?crop:video
+ let hand=cameraModel.detectForVideo(source,now).landmarks[0]
+ // A failed tracked region resets MediaPipe's palm detector. While holding
+ // a heart, allow one fresh detection on the SAME frame. Count it once.
+ if(!hand&&crossedAt&&now-seenAt<=250)
+  hand=cameraModel.detectForVideo(source,now+1).landmarks[0]
  if(!hand){
   zoom=!zoom&&++misses%4===0
   return null
@@ -272,11 +276,14 @@ function fingerHeart(hand,aspect){
  const dx=(i,j)=>(hand[i].x-hand[j].x)*aspect,dy=(i,j)=>hand[i].y-hand[j].y
  const distance=(i,j)=>Math.hypot(dx(i,j),dy(i,j))
  const palm=Math.max(distance(0,9),distance(5,17),distance(0,5)*.87)
- if(palm<.045)return 'Move a little closer.'
+ if(palm<.065)return 'Move a little closer.'
+ if([0,4,5,8,9,17].some(i=>hand[i].x<0||hand[i].x>1||hand[i].y<0||hand[i].y>1))
+  return 'Move back to show your whole hand.'
  const d=(i,j)=>distance(i,j)/palm
  const axisX=dx(4,2)+dx(8,6),axisY=dy(4,2)+dy(8,6)
  const length=Math.hypot(axisX,axisY)
- if(length<.69*palm||d(0,8)<.98||d(0,4)<.93||d(5,8)<.39)
+ if(d(5,17)<.26||d(0,9)<.4)return 'Turn your hand toward the camera.'
+ if(length<.72*palm||d(0,8)<1.12||d(0,4)<1.06||d(5,8)<.56||d(2,4)<.34)
   return 'Lift your thumb and index finger.'
  if(d(4,8)>.65)return 'Bring the two glowing dots closer.'
  const across=(i,j)=>(dx(i,j)*axisY-dy(i,j)*axisX)/(length*palm)
@@ -290,22 +297,14 @@ function fingerHeart(hand,aspect){
   return 'Relax your other fingers.'
  return ''
 }
-const confirmMs=145
-let lastNear=0
+const confirmMs=300
+const minMatches=5
 function consume(hand,now){
+ // Only a complete hand from the landmark model can advance the timer.
+ // Any missing frame ends the hold, including misses during a zoom change.
+ if(hand?.length!==21||!hand.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)))hand=null
  const aspect=video.videoWidth/video.videoHeight
- let hint
- if(hand){
-  hint=fingerHeart(hand,aspect)
- }else{
-  // Only fall back when the model has no hand. Never override a
-  // tracked open hand, pinch or unfinished crossing.
-  if(now-lastNear<60)return
-  lastNear=now
-  hand=nearHeart.find(video)
-  if(!hand&&seenAt&&now-seenAt<125)return
-  hint=hand?'':now-started<4200?'Raise either hand in the frame.':'Move back a little to show your wrist.'
- }
+ const hint=hand?fingerHeart(hand,aspect):now-started<3600?'Show one hand, including your wrist.':'Move back to show your whole hand.'
  if(hand&&frameHand&&crossedAt){
   // Don't combine separate glimpses from different hands or positions.
   const jumped=[4,8].some(i=>Math.hypot((hand[i].x-frameHand[i].x)*aspect,hand[i].y-frameHand[i].y)>.14)
@@ -316,15 +315,15 @@ function consume(hand,now){
  if(hint){
   crossedAt=matches=0
  }else{
-  if(!crossedAt||now-seenAt>200){crossedAt=now;matches=0}
+  if(!crossedAt||now-seenAt>250){crossedAt=now;matches=0}
   matches++
-  if(matches>=3&&now-crossedAt>=confirmMs&&phase==='camera'&&tracking&&stream?.active){
+  if(matches>=minMatches&&now-crossedAt>=confirmMs&&phase==='camera'&&tracking&&stream?.active){
    unlock();celebrate(now);return
   }
  }
  seenAt=hand?now:0
  set($('hint'),hint||'Hold your finger heart…')
- set($('meterText'),!hand?'Cross the tips as shown.':hint?'Cross your thumb and index finger.':'Make a wish…')
+ set($('meterText'),!hand?'Then cross the tips as shown.':hint?'Cross your thumb and index finger.':'Make a wish…')
 }
 function camera(now){
  if(!skyAt||now-skyAt>110){scene.atmosphere(scene.t+(now-started)/1000,0);skyAt=now}
@@ -369,7 +368,7 @@ function camera(now){
  if(crossedAt){
   const radius=Math.hypot(a-c,b-d)/2+19*k
   g.strokeStyle='#ffe4a6';g.lineWidth=2.6*k;g.beginPath()
-  g.arc((a+c)/2,(b+d)/2,radius,-tau/4,tau*(Math.min(1,(seenAt-crossedAt)/confirmMs)-.25))
+  g.arc((a+c)/2,(b+d)/2,radius,-tau/4,tau*(Math.min(1,(seenAt-crossedAt)/confirmMs,matches/minMatches)-.25))
   g.stroke()
  }else pinchArrows(g,a,b,c,d,reduce?.5:(time%870)/870,k)
  tipLamp(g,a,b,'#ffb34e',1.3*k)
