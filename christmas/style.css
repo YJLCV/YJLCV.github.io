@@ -103,3 +103,10 @@ h2{font:italic 40px/1.1 Christmas,Georgia,serif;color:#ffe4b6;margin-bottom:24px
  #info h2{margin-bottom:5px}
  #start,#touch{height:40px}
 }
+
+@media(prefers-reduced-motion:no-preference){
+ #scene:not(.celebrating) header{animation:starlight 1.15s ease-out both}
+ #guide{animation:starlight .72s 2.73s ease-out both}
+ #hands{animation:starlight .85s .85s ease-out both}
+}
+@keyframes starlight{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}

@@ -147,7 +147,7 @@ function stop(){
  if(stream)for(const t of stream.getTracks())t.stop()
  stream=null;video.pause();video.srcObject=null;preview.hidden=true
  tracking=false;frameHand=null;previousVideoTime=-1
- zoom=false;misses=seenAt=nearAt=previousGap=0
+ zoom=false;misses=seenAt=crossedAt=matches=0
  crop.getContext('2d').clearRect(0,0,384,384)
  preview.getContext('2d').clearRect(0,0,preview.width,preview.height)
 }
@@ -210,7 +210,7 @@ start.onclick=async()=>{
 // Keep tracking in the successful framing and map results back to the preview.
 const crop=document.createElement('canvas')
 crop.width=crop.height=384
-let zoom=false,misses=0,seenAt=0,nearAt=0,previousGap=0
+let zoom=false,misses=0,seenAt=0,crossedAt=0,matches=0
 function readHand(now){
  const width=video.videoWidth,height=video.videoHeight
  const side=Math.min(width,height)*.8
@@ -228,47 +228,47 @@ function readHand(now){
  }
  return hand
 }
-// Measure the tip gap in palm lengths. A close match needs just one
-// frame. Exclude a fully closed fist or a thumb tucked under a raised index.
-function pinchGap(hand,aspect){
- const dist=(i,j)=>Math.hypot((hand[i].x-hand[j].x)*aspect,hand[i].y-hand[j].y)
- const palm=Math.max(dist(0,9),dist(5,17),dist(0,5)*.87)
- if(palm<.028)return Infinity
- const gap=dist(4,8)/palm
- const thumb=dist(0,4)/palm,index=dist(0,8)/palm
- const tucked=index<.82&&thumb<1.02
- const pointing=thumb<1.1&&index-thumb>.55&&gap>.68
- if(tucked||pointing)return null
- return gap
+// Compare the ordering of the two fingertips with the ordering at their
+// bases. The transverse axis follows the fingers, so rotation, left/right
+// hands and a mirrored preview all use the same test.
+function fingerHeart(hand,aspect){
+ const dx=(i,j)=>(hand[i].x-hand[j].x)*aspect,dy=(i,j)=>hand[i].y-hand[j].y
+ const distance=(i,j)=>Math.hypot(dx(i,j),dy(i,j))
+ const palm=Math.max(distance(0,9),distance(5,17),distance(0,5)*.87)
+ if(palm<.045)return 'Move a little closer.'
+ const d=(i,j)=>distance(i,j)/palm
+ const axisX=dx(4,2)+dx(8,6),axisY=dy(4,2)+dy(8,6)
+ const length=Math.hypot(axisX,axisY)
+ if(length<.76*palm||d(0,8)<1.04||d(0,4)<.98||d(5,8)<.43)
+  return 'Lift your thumb and index finger.'
+ if(d(4,8)>.63)return 'Bring the two glowing dots closer.'
+ const across=(i,j)=>(dx(i,j)*axisY-dy(i,j)*axisX)/(length*palm)
+ const base=.65*across(2,6)+.35*across(2,5)
+ const sign=Math.sign(base),overlap=-sign*across(4,8)
+ // Touching tips have no overlap. A heart requires both a change of
+ // sides and two differently angled fingertips, not just a small gap.
+ if(Math.abs(base)<.048||overlap<.032||overlap+sign*across(3,7)<.073)
+  return 'Cross the tips like the example.'
+ if([12,16,20].filter(i=>d(i,0)>d(i-2,0)+.22).length>=2)
+  return 'Relax your other fingers.'
+ return ''
 }
+const confirmMs=220
 function consume(hand,now){
- if(!hand&&seenAt&&now-seenAt<155)return
+ if(!hand&&seenAt&&now-seenAt<125)return
  frameHand=hand
+ const hint=hand?fingerHeart(hand,video.videoWidth/video.videoHeight):'Raise one hand in the frame.'
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text}
- if(!hand){
-  nearAt=previousGap=seenAt=0
-  set($('hint'),'Raise one hand in the frame.')
-  set($('meterText'),'Follow the glowing dots.')
-  return
+ if(hint){
+  crossedAt=matches=0
+ }else{
+  if(!crossedAt||now-seenAt>200){crossedAt=now;matches=0}
+  matches++
+  if(matches>=3&&now-crossedAt>=confirmMs){celebrate(now);return}
  }
- const gap=pinchGap(hand,video.videoWidth/video.videoHeight)
- if(gap===null){
-  previousGap=nearAt=0;seenAt=now
-  set($('hint'),'Lift your thumb and index finger.')
-  set($('meterText'),'Make a little finger heart.')
-  return
- }
- // Accept fingertips that are still apart as soon as they move inward.
- // For a wider, stationary pinch, confirm with just one more detection.
- const moving=seenAt&&now-seenAt<260&&Number.isFinite(previousGap)&&previousGap-gap>.1
- if(gap<=.81||(gap<=1.1&&moving)||(gap<=1.02&&nearAt&&now-nearAt<240)){
-  celebrate(now)
-  return
- }
- nearAt=gap<=1.02?now:0
- previousGap=gap;seenAt=now
- set($('hint'),Number.isFinite(gap)?'Cross the two glowing dots.':'Move a little closer.')
- set($('meterText'),'Make a little finger heart.')
+ seenAt=hand?now:0
+ set($('hint'),hint||'Hold your finger heart…')
+ set($('meterText'),!hand?'Follow the glowing dots.':hint?'Cross your thumb and index finger.':'Make a wish…')
 }
 function camera(now){
  if(!skyAt||now-skyAt>110){scene.atmosphere(scene.t+(now-started)/1000,0);skyAt=now}
@@ -310,7 +310,12 @@ function camera(now){
  g.setLineDash([3,5]);g.lineWidth=1.6;g.strokeStyle='#fff3c47f'
  g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()
  g.setLineDash([])
- pinchArrows(g,a,b,c,d,reduce?.5:(time%870)/870,k)
+ if(crossedAt){
+  const radius=Math.hypot(a-c,b-d)/2+19*k
+  g.strokeStyle='#ffe4a6';g.lineWidth=2.6*k;g.beginPath()
+  g.arc((a+c)/2,(b+d)/2,radius,-tau/4,tau*(Math.min(1,(seenAt-crossedAt)/confirmMs)-.25))
+  g.stroke()
+ }else pinchArrows(g,a,b,c,d,reduce?.5:(time%870)/870,k)
  tipLamp(g,a,b,'#ffb34e',1.3*k)
  tipLamp(g,c,d,'#90f2e2',1.3*k)
  g.restore()
@@ -322,6 +327,7 @@ function drawExample(canvas,now){
 }
 function celebrate(now){
  stop();hide();show('party');started=now
+ scene.opening=5
  if(!scene.tower)prepare()
  scene.dest=1;scene.yaw=scene.tower?.home??0;scene.v=0;scene.dragging=false
  $('replay').focus({preventScroll:true})

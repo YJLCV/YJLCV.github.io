@@ -4,6 +4,7 @@ class Field{
   this.canvas=canvas; this.g=canvas.getContext('2d',{alpha:false})
   this.layer=document.createElement('canvas');this.l=this.layer.getContext('2d')
   this.halo=document.createElement('canvas');this.b=this.halo.getContext('2d')
+  this.opening=matchMedia('(prefers-reduced-motion:reduce)').matches?5:0
   this.t=0;this.spin=.22;this.v=0;this.k=0;this.dest=0;this.heading=0
   this.sparks=[];this.party=0;this.yaw=.76
   let seed=1984
@@ -82,22 +83,25 @@ class Field{
   }
   {
    const y0=this.base+ht*.054
+   const floor=Math.min(1,Math.max(0,(this.opening-.62)/1.05))
    g.save();g.translate(cx,y0);g.scale(1,.069)
-   this.glow(0,0,.83*ht,0,.55*(1-k));this.glow(0,0,.29*ht,1,.74*(1-k))
+   this.glow(0,0,.83*ht,0,.55*(1-k)*floor);this.glow(0,0,.29*ht,1,.74*(1-k)*floor)
    g.restore()
    for(const [a,b,c,d] of this.specks){
     let radius=ht*(.1+a*a*1.09),angle=6.283*b+t*.074
     let x=cx+Math.cos(angle)*radius,y=y0+Math.sin(angle)*radius*.076+(c-.5)*ht*.025
-    g.fillStyle='#ffdb97';g.globalAlpha=(1-k)*(.15+.57*c**3)*(.62+.34*Math.sin(t*2+d*17))*(1-a*a)
+    g.fillStyle='#ffdb97';g.globalAlpha=floor*(1-k)*(.15+.57*c**3)*(.62+.34*Math.sin(t*2+d*17))*(1-a*a)
     g.fillRect(x,y,(.42+d*2.2)*sp,sp*(.35+d*.69))
    }
   }
  }
  draw(dt){
+  this.opening=Math.min(5,this.opening+dt*(this.dest||this.dragging?3.7:1))
+  const opening=this.opening,flight=this.fir.flight
   this.t+=dt
   const {t,g,cx,cy,ht,sp,rad,p,lw,lh,scale}=this
   if(!this.tower)this.dest=0
-  this.k+=Math.sign(this.dest-this.k)*Math.min(Math.abs(this.k-this.dest),dt*.59)
+  if(opening>=3.25)this.k+=Math.sign(this.dest-this.k)*Math.min(Math.abs(this.k-this.dest),dt*.59)
   let k=this.k*this.k*(3-2*this.k),explode=Math.sin(k*Math.PI),scatter=explode*explode
   this.v*=Math.exp(-4*dt)
   if(!this.dragging){
@@ -107,11 +111,11 @@ class Field{
   this.atmosphere(t,k)
   const ca=Math.cos(this.spin),sa=Math.sin(this.spin)
   if(!this.dragging)this.yaw+=this.v*dt*.7
-  const theta=this.yaw+Math.sin(t*.265)*(this.tower?.main?.072:.15),C=Math.cos(theta),S=Math.sin(theta)
+  const theta=this.yaw+Math.sin(t*.265)*(.15),C=Math.cos(theta),S=Math.sin(theta)
   if(k>0)this.tower.view(theta,this)
   const unit=this.tower?.unit,towerY=this.tower?.y
   if(k>.25){
-   const ground=towerY+unit*(this.tower.main?22.4:23.1)
+   const ground=towerY+unit*23.1
    g.save();g.translate(cx,ground);g.scale(1,.09)
    this.glow(0,0,unit*66,0,k*.48);this.glow(0,0,unit*30,1,k*.23);g.restore()
    g.fillStyle='#ffcf82'
@@ -131,11 +135,34 @@ class Field{
    let X=u*soil*(1+.094*z),Y=ht*((py-.5)+z*(.052+.045*(py-.5)))
    let c=p[o+4],q=p[o+5]
    let tw=Math.sin(q+t*(.82+1.14*c));tw=tw*tw;tw*=tw;tw*=tw
-   const facing=Math.min(1,Math.max(0,.36+1.07*z/(py+.043)))
-   let a=p[o+3]*(.59+.75*tw)*(.22+.87*facing)
-   let gr=.71+.24*c,bl=.23+.34*c*c,rr=1.09
-   if(c<.53){rr=.17+.32*c;gr=.66+.4*c;bl=.41+.51*c}
-   else if(c>.94){rr=.97;gr=.98;bl=.84}
+   const facing=Math.min(1,Math.max(0,.53+1.14*z/(py+.043)))
+   let a=p[o+3]*(.57+1.21*tw)*(.23+.88*facing)
+   let rr=1.14,gr=.61+.3*(1-c),bl=.22+.4*(1-c)
+   if(c<.36){rr=.11+c;gr=.81+.32*c;bl=.75+.76*c}
+   else if(c<.52){rr=.89;gr=.95;bl=.93}
+   if(opening<3.72){
+    const j=i*5,s=Math.max(0,Math.min(1,(opening-flight[j])*flight[j+4]))
+    if(s<1){
+     const blend=s*s*(3-2*s),loose=1-blend
+     const angle=flight[j+2]-opening*2.45+loose*1.81+blend*1.36
+     const r=flight[j+1]*(.73+.27*Math.cos(opening*2.7))
+     const sine=Math.sin(angle)
+     const pitch=.19+.18*Math.sin(opening*1.72)
+     const x0=Math.cos(angle)*r
+     const y0=.145+sine*r*pitch+flight[j+3]+.155*x0
+     const curl=Math.sin(s*Math.PI)
+     const rot=loose*4.6
+     X=ht*(loose*x0+blend*.358*(u*Math.cos(rot)+z*Math.sin(rot)))
+     Y=ht*(loose*y0+blend*(py-.5+z*.052)-curl*(.18+.075*sine))
+     a=a*blend+(.046+.055*tw+.046*curl)*loose
+     if(i%15===0)a+=.36*loose*(.44+tw)
+     a*=Math.min(1,opening*2.9)
+    }
+   }
+   if(opening>3&&opening<4.4){
+    const dist=(py-(opening-3.12)*1.14)*9
+    a*=1+1.1/(1+dist*dist)
+   }
    if(k>0){
     const z2=p[o+11]*C-p[o+9]*S
     const x2=(p[o+9]*C+p[o+11]*S)*unit

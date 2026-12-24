@@ -1,218 +1,192 @@
 'use strict'
-// The needles, ornaments and light strings all use the same cylindrical
-// coordinates as the particles that travel to the Main Building.
+// Particles share a helical surface. The width and twist of its cross
+// section change along the strand, like a ribbon turning in the light.
 class Fir{
- constructor(field,random){
-  const turn=2*Math.PI,branches=[]
-  this.items=[];this.garland=[]
-  const item=(type,r,angle,y,size,color=0)=>this.items.push({
-   type,x:Math.cos(angle)*r,z:Math.sin(angle)*r,y,size,color,phase:turn*random()
-  })
-  for(let level=0;level<13;level++){
-   const height=.099+level*.0665
-   const count=7+level*1.5|0
-   const start=level*2.41+random()*.26
-   for(let j=0;j<count;j++){
-    const a=start+turn*(j+.23*random())/count
-    const r=1.148*height**.85*(.9+.151*random())
-    const y=height+.024*(random()-.5)
-    const bend=(random()-.5)*.35
-    branches.push({r,y,a,bend})
-    const tip=a+bend
-    if(level>0&&j%3===level%3){
-     const color=[0,2,1,0,3,1,2,0][(j+level*3)%8]
-     const type=(level+j)%7===0?'flake':(level+j)%6===0?'star':'ball'
-     item(type,r*.925,tip,y+.029,.011+.008*random()+level*.00052,color)
-    }
-    for(let i=0;i<3;i++){
-     const u=.64+random()*.39
-     item('bulb',r*u,a+bend*u+(random()-.5)*.18,y+.029*(random()-.6)+.013*u,.003+random()*.004,i===1?1:0)
-    }
+ constructor(field,rand){
+  const p=field.p,N=field.N,turn=Math.PI*2
+  this.flight=new Float32Array(N*5)
+  this.lights=[]
+  // Translucent layers of light fan out from the central axis. Each layer
+  // has a phase offset and a fluted edge, so the silhouette moves in depth.
+  this.silk=[]
+  for(let level=0;level<8;level++){
+   const tier=[]
+   for(let j=0;j<=135;j++){
+    const a=j/135*turn
+    const h=.15+level*.108
+    const wave=a*3+level*1.75
+    const tip=h+.034*Math.sin(wave)+.015*Math.sin(a*5-level*3)
+    const r=(.958+.089*Math.cos(wave)+.036*Math.sin(a*5+level))*h**.876
+    const sin=Math.sin(a),cos=Math.cos(a)
+    tier.push({h,tip,r,sin,cos,wave})
    }
+   this.silk.push(tier)
   }
-  // Draw the particles from the same finite set of boughs on every frame.
-  // Lateral shoots fork off each bough, with tiny fans of individual needles.
-  const p=field.p
-  for(let i=0;i<field.N;i++){
-   const o=i*12
-   const b=branches[Math.floor(random()**.82*branches.length)]
-   const shoot=(1+(random()*12|0))/13
-   const tip=random(),side=random()<.5?1:-1
-   const u=shoot+tip*(1-shoot)*.37
-   const a=b.a+b.bend*u
-   const r=b.r*u
-   const spread=side*tip*(.019+.116*b.r)*(1-.62*shoot)
-   const y=b.y-.1*(1-u)*(1-u)*(.55+.83*b.r)+.026*Math.sin(u*3.6)+tip*(.018-.046*shoot)
-   const jitter=(.38+.62*b.r)*(.35+random()*.65)
-   const along=r+(random()-.35)*.065*jitter
-   const across=spread+(random()-.5)*.077*jitter
-   const ca=Math.cos(a),sa=Math.sin(a)
-   p[o]=along*ca-across*sa;p[o+2]=along*sa+across*ca
-   p[o+1]=y+(.5-random())*.037*jitter
-   const c=random()
-   p[o+3]=(.12+random()**2*.84)*(.29+u*.87)*(.5+.73*tip)
-   p[o+4]=c;p[o+5]=random()*turn
-   p[o+6]=(random()-.5)*2.58;p[o+7]=(random()-.5)*1.92;p[o+8]=(random()-.5)*1.3
+  this.rim=[]
+  const shape=(q,v)=>{
+   const a=turn*4.56*q+.6+.21*Math.sin(q*13)
+   const width=(.29+.71*q)*(.78+.22*Math.sin(3.11*a))
+   const twist=a*.78+.85*Math.sin(2.07*a)
+   const y=.048+.881*q+width*(.113*Math.sin(twist)*v+.066*v+.022*Math.sin(a*1.9))
+   const r=(.015+1.027*q**.89)+width*(.154*Math.cos(twist)*v+.042*Math.sin(1.9*a))
+   return [r*Math.cos(a),y,r*Math.sin(a)]
   }
-  // Strings settle into small swags between successive attachment points.
-  for(let j=0;j<=864;j++){
-   const q=j/864,a=q*turn*5.25+.44
-   const y=.056+q*.836
-   const radius=1.12*y**.855+.019
-   const drop=(.009+.023*q)*(1-Math.cos(a*5))*.5
-   this.garland.push({x:radius*Math.cos(a),z:radius*Math.sin(a),y:y+drop})
-  }
-  // Needle tips radiating from each twig give the boughs an uneven edge.
-  this.sprays=[]
-  for(const b of branches){
-   for(let i=0;i<9;i++){
-    const u=.56+i*.051,a=b.a+u*b.bend
-    const h=b.y-.1*(1-u)**2*(.55+.83*b.r)+.026*Math.sin(u*3.6)
-    const r=b.r*u
-    const x=r*Math.cos(a),z=r*Math.sin(a)
-    for(let j=0;j<8;j++){
-     const angle=a+(j%2?1:-1)*(.3+random()*1.14)
-     const len=(.05+.063*random())*(.43+b.r*.71)
-     this.sprays.push({x,z,y:h,dx:len*Math.cos(angle),dz:len*Math.sin(angle),dy:-(.17+random()*.94)*len*.35,tint:j%4})
-    }
+  for(let i=0;i<N;i++){
+   const o=i*12,kind=i%20
+   const q=rand()**.775
+   const v=rand()-.5
+   const n=rand()+rand()+rand()-1.5
+   let x,y,z,power,tone
+   if(kind<12){
+    // Striations of different density weave through the main ribbon.
+    const s=kind<3?.49+.017*n:kind===3?-.5+.028*n:Math.round(v*31)/31
+    ;[x,y,z]=shape(q,s)
+    const spread=(.23+.77*q)*(kind<4?.009:.065)*(.32+rand()**2)
+    x+=spread*(rand()-.5);y+=spread*.43*n;z+=spread*(rand()-.5)
+    tone=kind<3?.88:kind===3?.09:.46+.45*s+.12*Math.sin(q*21)
+    power=(kind<3?.43:.195)*(.44+.8*rand())*(.32+q)
+   }else{
+    const a=rand()*turn
+    const u=kind<18?.28+.68*Math.sqrt(rand()):1.03+.62*rand()**2
+    const radius=q**.86*u
+    x=Math.cos(a)*radius;z=Math.sin(a)*radius
+    y=.043+.884*q+.043*n+.024*Math.sin(3*a+q*23)
+    tone=rand()<.63?.06:rand()
+    power=(kind<18?.16:.12)*(.3+rand()**3*3.2)*(.21+q)
    }
+   p[o]=x;p[o+1]=y;p[o+2]=z;p[o+3]=power;p[o+4]=tone;p[o+5]=rand()*turn
+   p[o+6]=(rand()-.5)*2.58;p[o+7]=(rand()-.5)*1.92;p[o+8]=(rand()-.5)*1.3
+   const j=5*i
+   const radius=rand()**.58
+   this.flight[j]=.1+1.68*(1-y)+rand()*.35
+   this.flight[j+1]=(.11+radius*.54)*(.9+.16*n)
+   this.flight[j+2]=(i%5)*turn/5+radius*4.2+n*.19
+   this.flight[j+3]=n*.11
+   this.flight[j+4]=1/(1.02+rand()*.43)
+   if(i%151===0)this.lights.push(i)
   }
-  this.balls=[
-   ['#ffe6c3','#ff6949','#bf1328','#590319','#ec6546'],
-   ['#fffed1','#ffe086','#c57a21','#764118','#ffda72'],
-   ['#f1ffff','#91f8e6','#159589','#053d3b','#67dbbf'],
-   ['#fffde9','#fff4cb','#eac583','#816342','#ffe9a6']
-  ].map((colors,index)=>this.bauble(colors,index))
- }
- bauble(colors,index){
-  const c=document.createElement('canvas');c.width=c.height=128
-  const ctx=c.getContext('2d')
-  ctx.translate(64,64)
-  const gradient=ctx.createRadialGradient(-19,-23,2,0,0,53)
-  colors.forEach((col,i)=>gradient.addColorStop([0,.18,.56,.86,1][i],col))
-  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(0,0,52,0,Math.PI*2);ctx.fill()
-  ctx.strokeStyle='#ffdb8f';ctx.lineWidth=2;ctx.stroke()
-  ctx.clip()
-  ctx.strokeStyle='#fff5c1aa';ctx.lineWidth=2
-  if(index%2===0)for(let j=-1;j<=1;j++){
-   ctx.beginPath();ctx.moveTo(-56,-9+j*8);ctx.quadraticCurveTo(0,33+j*8,56,-9+j*8);ctx.stroke()
+  for(const v of [-.58,.53,.62]){
+   const line=[]
+   for(let i=0;i<=620;i++)line.push(shape(i/620,v))
+   this.rim.push(line)
   }
-  ctx.fillStyle='#fffcea';ctx.beginPath();ctx.ellipse(-21,-24,11,6,-.61,0,Math.PI*2);ctx.fill()
-  ctx.fillStyle='#fff8cc80';ctx.beginPath();ctx.arc(24,32,4,0,Math.PI*2);ctx.fill()
-  return c
- }
- star(g,x,y,r,phase){
-  g.save();g.translate(x,y)
-  g.scale(.94+.06*Math.cos(phase),1)
-  const point=i=>{
-   const a=i*Math.PI/5-Math.PI/2,l=r*(i%2?.434:1)
-   return [Math.cos(a)*l,Math.sin(a)*l]
-  }
-  for(let i=0;i<10;i++){
-   const glow=(1+Math.cos(phase+i*.63))/2
-   g.fillStyle=i%2?(glow>.6?'#fffbd1':'#ffda73'):(glow>.4?'#efaa30':'#ac5e18')
-   g.beginPath();g.moveTo(0,0);g.lineTo(...point(i));g.lineTo(...point(i+1));g.closePath();g.fill()
-  }
-  g.beginPath()
-  for(let i=0;i<10;i++)g.lineTo(...point(i))
-  g.closePath();g.strokeStyle='#fff5b7';g.lineWidth=Math.max(.5,r*.044);g.stroke()
-  g.restore()
- }
- flake(g,x,y,r){
-  g.save();g.translate(x,y);g.strokeStyle='#fff6cf';g.lineWidth=Math.max(.85,r*.09)
-  g.beginPath()
-  for(let i=0;i<6;i++){
-   g.rotate(Math.PI/3);g.moveTo(0,0);g.lineTo(r,0)
-   g.moveTo(r*.8,-r*.24);g.lineTo(.56*r,0);g.lineTo(.8*r,.24*r)
-  }
-  g.stroke();g.restore()
  }
  draw(field,ca,sa,opacity){
-  const {g,ht,cx,top,t,sp}=field
-  const project=p=>{
-   const z=p.z*ca-p.x*sa,u=p.x*ca+p.z*sa
-   p.sx=cx+u*ht*.358*(1+.094*z)
-   p.sy=top+ht*(p.y+z*(.052+.045*(p.y-.5)))
-   p.front=z/Math.max(.05,Math.hypot(p.x,p.z))
-   p.depth=z
+  const {g,cx,top,t,ht,sp,p,opening}=field
+  const clamp=x=>Math.min(1,Math.max(0,x))
+  const flare=clamp((opening-2.94)*3.2),shock=Math.exp(-(((opening-3.26)*4)**2))
+  const project=(x,y,z)=>{
+   const u=x*ca+z*sa,d=z*ca-x*sa
+   return [cx+u*.358*ht*(1+.094*d),top+ht*(y+d*(.052+.045*(y-.5))),d]
   }
   g.save()
-  // Batch short, translucent needles by tint. Only their front-facing
-  // silhouettes are lit, so the opposite side doesn't show through.
-  const hues=['#3a9a7a','#63c591','#c19c44','#4ab189']
-  g.lineWidth=.72*sp
-  for(let c=0;c<4;c++){
-   g.strokeStyle=hues[c];g.globalAlpha=(c===2?.19:.23)*opacity;g.beginPath()
-   for(let i=c;i<this.sprays.length;i+=4){
-    const p=this.sprays[i]
-    const z=p.z*ca-p.x*sa
-    if(z<-.06)continue
-    const u=p.x*ca+p.z*sa
-    const endZ=z+p.dz*ca-p.dx*sa,endX=u+p.dx*ca+p.dz*sa
-    g.moveTo(cx+u*ht*.358*(1+.094*z),top+ht*(p.y+z*(.052+.045*(p.y-.5))))
-    g.lineTo(cx+endX*ht*.358*(1+.094*endZ),top+ht*(p.y+p.dy+endZ*(.052+.045*(p.y+p.dy-.5))))
+  // Light travelling along the ribs changes the apparent folds as the
+  // tree turns. Render thin strokes in batches instead of a solid mesh.
+  for(let layer=0;layer<this.silk.length;layer++){
+   const tier=this.silk[layer],h=tier[0].h
+   const reveal=clamp((opening-1.38-1.68*(1-h))*2.6)*opacity
+   if(!reveal)continue
+   const wave=Math.exp(-((((opening-3.12)*1.14-h)*8)**2))
+   for(let k=0;k<25;k++){
+    const v=k/24
+    const spread=.28+.72*v
+    const lift=.014*Math.sin(2*t+layer*1.46)
+    const r0=spread**1.65
+    g.beginPath()
+    for(let j=0;j<tier.length;j++){
+     const b=tier[j]
+     const radius=r0*b.r
+     const z=radius*(b.sin*ca-b.cos*sa),u=radius*(b.cos*ca+b.sin*sa)
+     const y=h-(1-spread)*(.145+.075*h)+spread*spread*(b.tip-h+lift)+.016*Math.sin(b.wave+v*3+t)*spread
+     if(z<-.045)continue
+     const X=cx+u*.358*ht*(1+.094*z),Y=top+ht*(y+z*(.052+.045*(y-.5)))
+     if(j===0||tier[j-1].sin*ca-tier[j-1].cos*sa<-.045/Math.max(.001,r0*tier[j-1].r))g.moveTo(X,Y)
+     else g.lineTo(X,Y)
+    }
+    g.globalAlpha=reveal*(.04+.13*v*v+wave*.14)*(k===24?2:1)
+    g.lineWidth=(k===24?.89:.63)*sp
+    g.strokeStyle=k===24?'#8afff6':k<13?'#5273ff':k<21?'#00c8e3':'#2ef6cc'
+    g.stroke()
    }
-   g.stroke()
   }
-  // Hide rear strands behind the needles and brighten the front arcs.
-  g.lineWidth=.8*sp;g.strokeStyle='#ffd688'
-  const strings=this.garland
-  for(let i=0;i<strings.length;i++){
-   const p=strings[i]
-   project(p)
-   if(p.front<-.19)continue
-   const power=opacity*Math.min(1,.29+p.front*1.8)
-   const x=p.sx,y=p.sy
-   if(i){
-    g.globalAlpha=.64*power;g.beginPath();g.moveTo(strings[i-1].sx,strings[i-1].sy);g.lineTo(x,y);g.stroke()
+  if(opening<3.25){
+   // Comets spiral round an ascending focus while the disk contracts.
+   const strength=clamp(opening*4)*clamp((3.25-opening)*1.9)
+   const ascend=clamp((opening-.6)/2.58),ease=ascend*ascend*(3-2*ascend)
+   const center=top+ht*(.595-.57*ease)
+   const w=ht*(.43-.417*ease)
+   field.glow(cx,center,w*.87,2,strength*.94)
+   field.glow(cx,center,w*.53,1,strength*.57)
+   for(let arm=0;arm<5;arm++){
+    const a=arm*1.256637-opening*3.9
+    const hue=arm%2?2:0
+    let x,y
+    for(let j=0;j<8;j++){
+     const perturb=(j-3.5)*.011
+     g.beginPath()
+     for(let k=0;k<=74;k++){
+      const q=k/74,angle=a+q*3.2+perturb
+      const r=w*(.115+.95*q+perturb)
+      x=cx+Math.cos(angle)*r
+      y=center+r*(.46*Math.sin(angle)+Math.cos(angle)*.23+perturb)+ht*.105*q*ease
+      if(!k)g.moveTo(x,y);else g.lineTo(x,y)
+      if(j===3&&k%4===0)field.glow(x,y,sp*(k===72?27:6),hue,strength)
+     }
+     g.globalAlpha=strength*(j===3?.77:.18)
+     g.lineWidth=(j===3?1.16:.5)*sp
+     g.strokeStyle=arm%2?'#69fffd':'#ffe8a3'
+     g.stroke()
+    }
+    field.shine(x,y,sp*13,strength)
+    field.glow(x,y,sp*43,hue,strength)
    }
-   if(i%2===0){
-    const pulse=.5+.5*Math.cos(t*3.3-i*.12)
-    field.glow(x,y,(4.5+6*pulse)*sp,i%6===0?1:0,power*(.54+.45*pulse))
-    g.globalAlpha=power;g.fillStyle='#ffeda9';g.fillRect(x-sp*.69,y-sp*.69,1.38*sp,1.38*sp)
-   }
-   if(i===864)field.glow(x,y,.05*ht,1,power)
-   if(i%13===0)field.shine(x,y,5*sp,power*(.58+.4*Math.sin(t*2+i)))
   }
-  for(const p of this.items)project(p)
-  this.items.sort((a,b)=>a.depth-b.depth)
-  for(const p of this.items){
-   if(p.front<-.2)continue
-   const x=p.sx,y=p.sy,r=p.size*ht*(1+.13*p.depth)
-   const alpha=opacity*Math.min(1,Math.max(0,.43+p.front*1.95))
-   const twinkle=.5+.5*Math.sin(p.phase*17+t*(1.8+.19*p.phase))
-   if(p.type==='bulb'){
-    if(p.front<0)continue
-    const a=alpha*(.34+.66*twinkle)
-    field.glow(x,y,r*(5+3*twinkle),p.color,a)
-    if(twinkle>.89)field.shine(x,y,3.25*r,a)
-    continue
+  // Edge filaments are dim on the back half, bright on the near side.
+  let f=0
+  for(const line of this.rim){
+   g.strokeStyle=['#5dffec','#ffe5a5','#ffd688'][f]
+   g.lineWidth=(f===1?.85:.45)*sp
+   let prev
+   for(const point of line){
+    const reveal=clamp((opening-1.46-1.68*(1-point[1]))*3.2)
+    if(!reveal)continue
+    const [x,y,z]=project(...point)
+    if(prev){
+     g.globalAlpha=opacity*reveal*(f===1?.66:.36)*(.54+.46*Math.tanh(z*6))
+     g.beginPath();g.moveTo(prev[0],prev[1]);g.lineTo(x,y);g.stroke()
+    }
+    prev=[x,y]
    }
-   field.glow(x,y,3.1*r,p.color===0?3:0,.75*alpha)
-   g.save();g.globalCompositeOperation='source-over'
-   g.globalAlpha=alpha
-   g.lineWidth=.8*sp;g.strokeStyle='#e3b55f'
-   g.beginPath();g.moveTo(x,y-r*.65);g.lineTo(x,y-r-ht*.022);g.stroke()
-   if(p.type==='ball'){
-    g.fillStyle='#ffda88';g.fillRect(x-r*.24,y-r*1.18,r*.48,r*.38)
-    g.drawImage(this.balls[p.color],x-r*1.22,y-r*1.22,2.44*r,2.44*r)
-   }else if(p.type==='star')this.star(g,x,y,r*1.28,t+p.phase)
-   else this.flake(g,x,y,r*1.18)
+   f++
+  }
+  for(const i of this.lights){
+   const o=i*12,q=p[o+5],py=p[o+1]
+   const reveal=clamp((opening-1.51-1.68*(1-py))*3.8)
+   if(!reveal)continue
+   const [x,y,z]=project(p[o],py,p[o+2])
+   const a=opacity*reveal*clamp(.54+z*1.67)
+   const pulse=(.5+.5*Math.cos(t*(1+q*.24)+q*11))**4
+   const color=p[o+4]<.34?2:p[o+4]>.75?0:1
+   field.glow(x,y,(4+13*pulse)*sp,color,a*(.2+.78*pulse))
+   if(pulse>.65&&i%4===0)field.shine(x,y,(4+q*1.33)*sp,a*pulse)
+  }
+  // The last converging particles ignite the star and send a wave down.
+  const y=top+ht*.024
+  const a=flare*opacity
+  if(a>0){
+   field.glow(cx,y,ht*(.28+shock*.24),0,a*(.66+.33*shock))
+   field.glow(cx,y,ht*.12,1,a)
+   const r=ht*(.062+.039*shock+.005*Math.cos(t*2))
+   g.save();g.translate(cx,y)
+   for(let i=0;i<8;i++){
+    const h=r*(i%2?.37:i%4?.84:1.15)
+    g.fillStyle=i%2?'#ffbc51':'#fff4c9';g.globalAlpha=a
+    g.beginPath();g.moveTo(-r*.18,0);g.quadraticCurveTo(-r*.055,-h*.2,0,-h)
+    g.quadraticCurveTo(r*.055,-h*.2,r*.18,0);g.fill()
+    g.rotate(Math.PI/4)
+   }
+   g.scale(1,.017);field.glow(0,0,ht*(.37+shock*.4),1,a)
    g.restore()
-   field.glow(x,y-r-ht*.022,ht*.02,0,alpha*.76)
-   if(twinkle>.83)field.shine(x-.33*r,y-.49*r,r*1.02,alpha*(twinkle-.83)*5)
-  }
-  const r=ht*.064,y=top+.008*ht
-  field.glow(cx,y,ht*.24,0,opacity*.72)
-  field.glow(cx,y,ht*.111,1,opacity*.76)
-  g.save();g.globalCompositeOperation='source-over';g.globalAlpha=opacity
-  this.star(g,cx,y,r,field.spin*2)
-  g.restore()
-  field.shine(cx,y,r*.75,opacity*.81)
-  field.glow(cx,y,.052*ht,1,opacity*.95)
-  for(let j=0;j<5;j++){
-   const a=j*2*Math.PI/5-Math.PI/2
-   field.shine(cx+r*Math.cos(a),y+r*Math.sin(a),r*.34,opacity*(.55+.38*Math.sin(t*2.4+j)))
   }
   g.restore()
  }
