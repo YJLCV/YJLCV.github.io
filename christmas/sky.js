@@ -28,8 +28,10 @@ class FireworkShow{
  constructor(){
   this.shells=[]
   this.next=0
-  this.period=7
-  this.letterStart=3.12
+  this.letterPeriod=3
+  this.period=2*this.letterPeriod
+  // The last ember fades at 3.86 on the lettering timeline.
+  this.letterRate=3.9/this.letterPeriod
   this.lastExtra=-10
   this.colors=[
    ['#ff9e26','#ffe399','#fff8da'],['#ffdda6','#fff6e6','#ffffff'],
@@ -110,11 +112,12 @@ class FireworkShow{
   const t=n*this.period
   const [a,b,c]=this.pairs[(n+Math.floor(n/8)*3)%8]
   const side=Math.random()<.5?-1:1
-  // In each seven-second passage the main shells open first. The later
-  // side bursts leave the middle of the sky clear for the greeting.
+  // Divide the main shells between two greetings. Keep the centre clear
+  // once each word has formed, without speeding up the flight of the sparks.
   const fire=(dt,x,y,r,color,kind,launch)=>{
    const short=dt>2.8&&kind==='willow'
-   this.shell(t+dt*.73,side*x,y,short?r*.83:r,color,short?'palm':kind,launch)
+   const beat=dt>=2?1:0
+   this.shell(t+beat*this.letterPeriod+(dt-2*beat)*.55,side*x,y,short?r*.83:r,color,short?'palm':kind,launch)
   }
   const pair=(dt,x,y,r,col,shape,lag=.12)=>{
    fire(dt,-x,y,r,col,shape);fire(dt+lag,x,y,r,col,shape)
@@ -131,34 +134,7 @@ class FireworkShow{
   // Outriders echo the main shell in a softer, contrasting colour.
   const offset=(Math.random()-.5)*.07
   const size=.337+Math.random()*.035
-  const bracket=(dt,x,y,r,color,shape,lag=.14)=>{
-   for(const s of [-1,1])this.shell(t+this.letterStart+dt+(s>0?lag:0),s*x,y,r,color,shape,false)
-  }
-  const motif=n%5
-  if(motif===0){
-   bracket(.45,.39,.32,.105,0,'flash')
-   bracket(1.55,.392,.27,.123,2,'palm')
-   bracket(2.35,.401,.266,.079,1,'ring')
-  }else if(motif===1){
-   bracket(.26,.397,.46,.156,4,'dahlia',0)
-   bracket(1.44,.389,.255,.118,6,'bloom')
-   bracket(2.09,.378,.268,.089,0,'palm')
-  }else if(motif===2){
-   bracket(.21,.345,.22,.127,7,'palm')
-   bracket(1.59,.384,.258,.104,2,'snow')
-   bracket(1.77,.384,.258,.131,1,'ring')
-  }else if(motif===3){
-   bracket(.29,.33,.807,.208,0,'comet')
-   bracket(1.68,.398,.262,.112,5,'spiral')
-   bracket(2.23,.4,.263,.069,1,'flash')
-  }else{
-   this.shell(t+this.letterStart+.24,0,.445,.224,0,'bloom')
-   bracket(1.33,.4,.265,.102,3,'dahlia')
-   bracket(2.14,.404,.278,.123,4,'bloom')
-  }
-  bracket(1.94,.379,.82,.089,c,'flash')
-  bracket(2.85,.345,.81,.128,b,'comet')
-  bracket(3.41,.267,.56,.139,a,'palm')
+  for(let beat=0;beat<2;beat++)this.flourish(2*n+beat,b,c)
   switch(n%8){
    case 0:
     fire(.36,0,.43,size,a,'bloom',n!==0)
@@ -242,6 +218,36 @@ class FireworkShow{
     pair(3.89,.317,.53,.19,0,'willow')
   }
  }
+ flourish(n,b,c){
+  const t=n*this.letterPeriod
+  const bracket=(dt,x,y,r,color,shape,lag=.14)=>{
+   for(const s of [-1,1])this.shell(t+(dt+(s>0?lag:0))/this.letterRate,s*x,y,r,color,shape,false)
+  }
+  const motif=n%5
+  if(motif===0){
+   bracket(.45,.39,.32,.105,0,'flash')
+   bracket(1.55,.392,.27,.123,2,'palm')
+   bracket(2.35,.401,.266,.079,1,'ring')
+  }else if(motif===1){
+   bracket(.26,.397,.46,.156,4,'dahlia',0)
+   bracket(1.44,.389,.255,.118,6,'bloom')
+   bracket(2.09,.378,.268,.089,0,'palm')
+  }else if(motif===2){
+   bracket(.21,.345,.22,.127,7,'palm')
+   bracket(1.59,.384,.258,.104,2,'snow')
+   bracket(1.77,.384,.258,.131,1,'ring')
+  }else if(motif===3){
+   bracket(.29,.33,.807,.208,0,'comet')
+   bracket(1.68,.398,.262,.112,5,'spiral')
+   bracket(2.23,.4,.263,.069,1,'flash')
+  }else{
+   this.shell(t+.24/this.letterRate,0,.445,.224,0,'bloom')
+   bracket(1.33,.4,.265,.102,3,'dahlia')
+   bracket(2.14,.404,.278,.123,4,'bloom')
+  }
+  if(n%2)bracket(2.85,.345,.81,.128,b,'comet')
+  else bracket(1.94,.379,.82,.089,c,'flash')
+ }
  encore(t){
   if(t-this.lastExtra<1.55)return
   this.lastExtra=t
@@ -257,6 +263,17 @@ class FireworkShow{
   const clamp=x=>Math.min(1,Math.max(0,x))
   const fade=clamp((t-1.53)*4)*clamp((3.26-t)*4)
   if(fade>0){
+   // Soften only the shells behind the lettering while the words are lit.
+   g.save()
+   g.translate(cx,cy)
+   g.scale(size,size*.62)
+   const shade=g.createRadialGradient(0,0,.24,0,0,.59)
+   shade.addColorStop(0,'#000');shade.addColorStop(1,'transparent')
+   g.globalCompositeOperation='destination-out'
+   g.globalAlpha=.62*fade
+   g.fillStyle=shade
+   g.fillRect(-.6,-.6,1.2,1.2)
+   g.restore()
    g.globalAlpha=(reduce?.94:.5)*fade
    g.drawImage(skyScript,cx-size/2,cy-110*k,size,k*220)
   }
@@ -475,7 +492,7 @@ class FireworkShow{
     }
    }
   }
-  this.script(t%this.period-this.letterStart,Math.floor(t/this.period)%5,light)
+  this.script((t%this.letterPeriod)*this.letterRate,Math.floor(t/this.letterPeriod)%5,light)
   // Only the sky is illuminated. Follow the live 3D roofline through zoom
   // and rotation rather than drawing launch trails over the clock or facade.
   if(tower?.unit){
